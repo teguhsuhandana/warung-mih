@@ -18,7 +18,8 @@ Aplikasi kasir dan manajemen toko untuk pemilik serta kasir. Web dan Android mem
 - Kasir dan checkout melalui RPC transaksi atomik.
 - Pelanggan, pemasok, pembelian, pengeluaran, buku kas, laporan, stok opname, piutang/utang, riwayat penjualan, retur dan pembatalan penjualan.
 - Sesi kasir: buka/tutup sesi, saldo awal, estimasi kas, selisih kas; transaksi kas fisik wajib terhubung ke sesi terbuka.
-- PWA dan pipeline build Android debug APK.
+- Hak akses owner/kasir diperketat: kasir tidak dapat membaca harga modal, data kas, piutang, retur, pembelian, atau laporan owner. Kasir hanya dapat membaca katalog aman dan transaksi miliknya sendiri.
+- PWA dan pipeline build Android debug APK serta workflow APK release bertanda tangan.
 
 ## Aturan katalog dan stok
 
@@ -26,30 +27,36 @@ Aplikasi kasir dan manajemen toko untuk pemilik serta kasir. Web dan Android mem
 - Aturan harga ditegakkan di UI dan database.
 - Kategori utama tersedia sebagai saran; owner juga dapat mengetik kategori baru.
 - Produk dapat difilter berdasarkan kategori.
-- Jangan menganggap produk berkode `UJI-` sebagai data operasional: itu adalah data simulasi pengujian. Harga beli, harga jual, dan stoknya harus diverifikasi serta diganti pemilik toko sebelum transaksi nyata.
-- Daftar master 544 barang yang pernah diberikan pengguna belum seluruhnya diimpor. Data yang belum memiliki harga beli dan harga jual terverifikasi tidak boleh dimasukkan sebagai stok siap jual.
+- Produk berkode `UJI-` adalah data simulasi. Semua produk dan transaksi uji diberi penanda `is_test_data`, dipisahkan dari laporan dan layar operasional, tetapi tidak dihapus.
+- Daftar master 544 barang belum seluruhnya diimpor. Harga jual dan stok yang tidak tersedia tidak boleh dikarang atau dipakai sebagai stok siap jual.
 
-## Status terverifikasi — 27 Desember 2026
+## Status audit database — 27 Desember 2026
 
-Commit utama terakhir: `f0be5fbaeed0ff0a6710123e0035ffe82a96aa8b`.
+- 36 produk uji dan 10 transaksi uji sudah ditandai sebagai data uji.
+- 7 mutasi kas dan 68 mutasi stok terkait data uji juga ditandai.
+- Jumlah produk operasional saat ini: 0. Jumlah penjualan operasional saat ini: 0.
+- Retur tersimpan: 0. Sesi kasir terbuka: 1.
+- Anggota toko terdaftar: 1 owner, 0 kasir.
+- Enam mutasi kas historis tanpa tautan sesi tidak diubah.
+- Uji RLS sementara untuk role cashier berhasil: tidak dapat membaca harga modal/katalog dasar, kas, sesi kasir, piutang, stok ledger, dan data owner; hanya dapat melihat transaksi miliknya. Perubahan role pengujian di-rollback dan anggota toko tetap owner.
+- Uji transaksi database terkontrol untuk retur tunai, void tunai, dan void QRIS berhasil; seluruh data uji transaksi di-rollback dan saldo stok kembali ke nilai awal.
+- Security Advisor: satu peringatan tersisa, yaitu leaked-password protection yang belum aktif. Security Definer View dan health lints sudah bersih.
 
-- Build web dan deploy GitHub Pages pada workflow sebelumnya berhasil.
-- Build debug APK Android terbaru berhasil pada workflow run [52061289266](https://github.com/teguhsuhandana/warung-mih/actions/runs/52061289266).
-- Artefak `WARUNG-MIH-debug-APK` tersedia selama 14 hari sejak 27 Desember 2026: buka halaman workflow run di atas, lalu unduh dari bagian Artifacts.
-- Audit database terakhir: 36 produk aktif, 0 produk dengan harga beli/jual tidak valid, 10 transaksi penjualan, 0 retur, 1 sesi kasir terbuka, 1 anggota toko (owner).
-- Terdapat 6 mutasi kas historis tanpa tautan sesi. Data historis tersebut tidak otomatis dipasangkan ke sesi baru agar rekonsiliasi tidak mengubah catatan lama.
-- Terdapat satu peringatan keamanan Supabase: perlindungan kata sandi bocor belum diaktifkan.
+## Status build dan distribusi Android
 
-## Batas verifikasi dan pekerjaan berikutnya
+- APK debug sebelumnya berhasil dibangun pada workflow [52061289266](https://github.com/teguhsuhandana/warung-mih/actions/runs/52061289266).
+- Workflow release manual tersedia: [Build signed WARUNG MIH Android release APK](.github/workflows/android-release.yml).
+- APK release belum dibuat. Workflow membutuhkan keystore milik owner dan empat GitHub Actions secrets. Ikuti [panduan keystore](docs/ANDROID-RELEASE-KEYSTORE.md).
+- Jangan pernah mengunggah file JKS atau password ke repository/chat. Simpan kunci distribusi di tempat aman.
 
-Build berhasil tidak sama dengan uji semua perangkat dan semua alur. Sebelum operasional penuh:
-1. Ganti atau verifikasi seluruh harga dan stok produk simulasi `UJI-`.
-2. Selesaikan impor katalog master 544 barang; harga/stock yang tidak diketahui tetap kosong dan tidak boleh dianggap sebagai data nyata.
-3. Uji akun kasir terpisah dari owner untuk memastikan batas akses.
-4. Uji alur retur dan pembatalan, termasuk dampaknya ke stok, piutang, kas, dan laporan.
-5. Aktifkan leaked password protection pada pengaturan Supabase Auth.
-6. Siapkan prosedur backup dan pemulihan data.
+## Pekerjaan yang masih menunggu
+
+1. Impor katalog master 544 barang setelah file asli diunggah ulang; harga dan stok kosong tetap menunggu verifikasi.
+2. Uji login end-to-end memakai akun kasir kedua yang nyata. Saat ini toko belum memiliki anggota kasir.
+3. Aktifkan password strength settings pada Supabase Auth. Leaked-password protection memerlukan paket Pro atau lebih tinggi; organisasi proyek saat ini Free.
+4. Buat APK release setelah owner menyiapkan keystore dan secrets.
+5. Siapkan prosedur backup dan pemulihan data, lalu uji pemulihannya.
 
 ## Keamanan
 
-Gunakan publishable key pada aplikasi client. Jangan pernah memasukkan `service_role` atau secret key ke web maupun APK. RLS harus tetap aktif pada semua tabel yang dapat diakses melalui Data API.
+Gunakan publishable key pada aplikasi client. Jangan pernah memasukkan `service_role` atau secret key ke web maupun APK. Pertahankan RLS untuk semua tabel yang dapat diakses melalui Data API.
