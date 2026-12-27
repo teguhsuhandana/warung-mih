@@ -8,3 +8,68 @@ button:disabled { cursor: not-allowed; }
 .field { display:block; width:100%; min-height:44px; border:1px solid #dbe3df; border-radius:12px; background:#fff; padding:10px 12px; color:#1e293b; outline:none; transition:border-color .15s, box-shadow .15s; }
 .field::placeholder { color:#a3ada8; }
 .field:focus { border-color:#25806a; box-shadow:0 0 0 3px rgb(37 128 106 / 12%); }
+
+
+/* WARUNG MIH visual system */
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f7f8f5;
+  color: #202923;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html, body, #root { min-height: 100%; }
+body { margin: 0; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+.field {
+  display: block; width: 100%; min-height: 44px;
+  border: 1px solid #e2e8df; border-radius: 12px;
+  background: #fff; padding: 10px 12px; color: #334238;
+  font-size: 12px; outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.field::placeholder { color: #a8b1a8; }
+.field:focus { border-color: #62896a; box-shadow: 0 0 0 3px rgb(77 125 83 / 11%); }
+.mih-app { min-height: 100dvh; }
+.mih-sidebar { background: linear-gradient(165deg, #203f2d 0%, #183626 55%, #142d20 100%); }
+.mih-brand-mark {
+  display: grid; width: 42px; height: 42px; place-items: center;
+  border-radius: 14px; background: #f4c96b; color: #234432;
+  box-shadow: 0 7px 18px rgb(0 0 0 / 12%);
+}
+.mih-side-link {
+  display: flex; width: 100%; align-items: center; gap: 13px;
+  border-radius: 13px; padding: 12px 13px; color: rgb(255 255 255 / 58%);
+  text-align: left; font-size: 12px; font-weight: 700; transition: all .18s ease;
+}
+.mih-side-link:hover { background: rgb(255 255 255 / 7%); color: white; }
+.mih-side-link-active { background: rgb(255 255 255 / 11%); color: white; box-shadow: inset 3px 0 #f4c96b; }
+.mih-topbar { box-shadow: 0 4px 20px rgb(34 53 38 / 3%); }
+.mih-icon-btn {
+  display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center;
+  border: 1px solid #e7ece5; border-radius: 12px; background: white; color: #637267;
+  transition: background .18s ease, color .18s ease;
+}
+.mih-icon-btn:hover { background: #f4f7f2; color: #315d3d; }
+.mih-welcome {
+  background: linear-gradient(112deg, #244d35 0%, #2d6041 58%, #3b704a 100%);
+  box-shadow: 0 16px 38px rgb(39 77 51 / 13%);
+}
+.mih-stat-card, .mih-panel {
+  border: 1px solid #e9eee7; border-radius: 19px; background: #fff;
+  box-shadow: 0 4px 18px rgb(34 53 38 / 3%);
+}
+.mih-stat-card { min-height: 148px; padding: 19px 20px; transition: transform .18s ease, box-shadow .18s ease; }
+.mih-stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgb(34 53 38 / 7%); }
+.mih-stat-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; }
+.mih-label { display: block; color: #637267; font-size: 11px; font-weight: 750; }
+.mih-mobile-nav { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .mih-welcome { border-radius: 21px; }
+  .mih-stat-card { min-height: 130px; padding: 16px; }
+}
