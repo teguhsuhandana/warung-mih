@@ -61,10 +61,10 @@ jobs:
           path = Path("android/app/build.gradle")
           source = path.read_text()
           run_number = int(sys.argv[1])
-          source, count = re.subn(r"versionCode\\s+\\d+", f"versionCode {run_number}", source, count=1)
+          source, count = re.subn(r"versionCode\s+\d+", f"versionCode {run_number}", source, count=1)
           if count != 1:
               raise SystemExit("Tidak menemukan deklarasi versionCode yang dapat dinaikkan dengan aman.")
-          source, count = re.subn(r'versionName\\s+"[^"]+"', f'versionName "1.0.{run_number}"', source, count=1)
+          source, count = re.subn(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_number}"', source, count=1)
           if count != 1:
               raise SystemExit("Tidak menemukan deklarasi versionName yang dapat dinaikkan dengan aman.")
           path.write_text(source)
