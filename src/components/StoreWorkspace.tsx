@@ -124,7 +124,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <button className="mih-icon-btn lg:hidden" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Buka menu">{mobileMenu ? <X size={19}/> : <Menu size={19}/>}</button>
-              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : tab === "products" ? "Produk & stok" : tab === "cashier" ? "Kasir" : tab === "customers" ? "Pelanggan" : tab === "suppliers" ? "Pemasok" : tab === "expenses" ? "Pengeluaran" : "Pembelian"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
+              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : tab === "products" ? "Produk & stok" : tab === "cashier" ? "Kasir" : tab === "customers" ? "Pelanggan" : tab === "suppliers" ? "Pemasok" : tab === "expenses" ? "Pengeluaran" : tab === "purchases" ? "Pembelian" : tab === "cashbook" ? "Buku kas" : "Laporan"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="hidden items-center gap-2 rounded-full border border-[#e7eee8] bg-[#f8fbf8] px-3 py-2 text-[11px] font-bold text-[#53765f] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Data cloud aktif</div>
@@ -200,7 +200,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#e9ede7] pt-5 text-[10px] text-[#a0aaa1]"><span>© WARUNG MIH · Ruang usaha digital</span><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Tersambung ke cloud</span></footer>
         </main>
       </div>
-      <nav className="mih-mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t sm:grid-cols-7 border-[#e8ece6] bg-white/95 p-2 backdrop-blur-xl lg:hidden">{nav.map(n=>{const Icon=n.icon;return <button key={n.id} onClick={()=>go(n.id)} className={`flex min-w-[64px] shrink-0 flex-col items-center gap-1 rounded-xl py-2 text-[9px] font-extrabold ${tab===n.id?"text-[#315d3d]":"text-[#9aa49b]"}`}><Icon size={19}/>{n.label}</button>;})}</nav>
+      <nav className="mih-mobile-nav fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-[#e8ece6] bg-white/95 p-2 backdrop-blur-xl lg:hidden">{nav.map(n=>{const Icon=n.icon;return <button key={n.id} onClick={()=>go(n.id)} className={`flex min-w-[64px] shrink-0 flex-col items-center gap-1 rounded-xl py-2 text-[9px] font-extrabold ${tab===n.id?"text-[#315d3d]":"text-[#9aa49b]"}`}><Icon size={19}/>{n.label}</button>;})}</nav>
     </div>
   );
 }
