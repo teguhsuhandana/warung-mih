@@ -1,4 +1,5 @@
 alter table public.sale_return_items add column if not exists sale_item_id uuid references public.sale_items(id);
+alter table public.sale_return_items add column if not exists restocked boolean not null default true;
 create index if not exists sale_return_items_sale_item_idx on public.sale_return_items(sale_item_id);
 create or replace function private.process_sale_return(p_store_id uuid,p_sale_id uuid,p_items jsonb,p_reason text default null)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public,auth,private as $$
@@ -17,7 +18,7 @@ begin
   select coalesce(sum(qty),0) into v_returned from public.sale_return_items where sale_item_id=v_line.sale_item_id;
   if v_returned+v_line.qty>v_line.sold_qty then raise exception 'Jumlah retur melebihi jumlah yang dibeli untuk %.',v_line.product_name; end if;
   v_refund:=v_refund+round(v_line.qty*v_line.unit_price*(case when v_sale.subtotal>0 then (v_sale.total/v_sale.subtotal) else 1 end),2);
-  insert into public.sale_return_items(store_id,return_id,sale_item_id,product_id,product_name,qty,unit_price) values(p_store_id,v_return_id,v_line.sale_item_id,v_line.product_id,v_line.product_name,v_line.qty,v_line.unit_price);
+  insert into public.sale_return_items(store_id,return_id,sale_item_id,product_id,product_name,qty,unit_price,restocked) values(p_store_id,v_return_id,v_line.sale_item_id,v_line.product_id,v_line.product_name,v_line.qty,v_line.unit_price,v_line.restock);
   if v_line.restock and v_line.product_id is not null then
    select stock into v_before from public.products where id=v_line.product_id and store_id=p_store_id for update;
    if found then v_after:=v_before+v_line.qty; update public.products set stock=v_after,updated_at=now() where id=v_line.product_id and store_id=p_store_id;
