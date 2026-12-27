@@ -1,22 +1,36 @@
 # WARUNG MIH
 
-Aplikasi operasional toko kelontong: web dashboard/POS dan Android, memakai satu backend Supabase.
+Aplikasi manajemen toko: fondasi web React/Vite, autentikasi Supabase, workspace produk, dan pipeline build Android.
 
-## Status aktual — 27 Desember 2026
+## Status 27 Desember 2026
 
-- Backend Supabase: project `warung-mih`, region Singapore, status ACTIVE_HEALTHY.
-- Database: 17 tabel publik; RLS aktif pada seluruh 17 tabel.
-- Data operasional: masih kosong (belum ada toko, produk, atau transaksi).
-- RPC checkout atomik: tersedia sebagai `public.checkout_sale(...)`, wrapper SECURITY INVOKER; implementasi internal berada di schema `private`.
-- Security Advisor: tidak ada temuan keamanan saat pemeriksaan terakhir.
-- Frontend web: belum dipublikasikan dan belum lulus build/test.
-- APK Android: belum dibangun atau diuji.
-- Repository ini baru mulai diisi; jangan menganggap aplikasi siap produksi.
+### Sudah masuk repository
+- Fondasi React + Vite + TypeScript + Tailwind.
+- Login/registrasi Supabase dan onboarding toko.
+- Workspace daftar/tambah/edit/nonaktifkan produk dengan data Supabase.
+- Manifest PWA.
+- GitHub Actions untuk build/deploy web dan build debug APK Android.
 
-## Tautan
+### Backend
+- Supabase project: `warung-mih`, Singapore, ACTIVE_HEALTHY.
+- 17 tabel publik; RLS aktif pada semua tabel.
+- RPC checkout atomik `public.checkout_sale(...)`.
+- Security Advisor terakhir: 0 temuan keamanan.
+- Belum ada data toko/produk/transaksi nyata.
+
+### Belum selesai / belum terverifikasi
+- Build web: workflow baru dipicu, hasil belum tersedia.
+- Deploy web: menunggu workflow dan konfigurasi GitHub Pages.
+- APK: workflow build debug baru dipicu; belum ada APK terverifikasi.
+- POS transaksi, pembelian, retur, kas, hutang, dan laporan belum terimplementasi penuh.
+- Belum dilakukan tes login, CRUD produk, checkout, dan role secara end-to-end.
+
+## Links
+- Repository: https://github.com/teguhsuhandana/warung-mih
 - Supabase: https://supabase.com/dashboard/project/yjytbryyqxkuwjqlzgdn
-- Database tables: https://supabase.com/dashboard/project/yjytbryyqxkuwjqlzgdn/editor
+- Tabel: https://supabase.com/dashboard/project/yjytbryyqxkuwjqlzgdn/editor
 - SQL Editor: https://supabase.com/dashboard/project/yjytbryyqxkuwjqlzgdn/sql/new
+- Actions: https://github.com/teguhsuhandana/warung-mih/actions
 
-## Prinsip
-Tidak ada data penjualan/profit contoh. Angka dashboard harus berasal dari transaksi nyata. Jangan menaruh Supabase service_role/secret key di browser atau APK.
+## Security
+Gunakan publishable key di client dan RLS. Jangan pernah memasukkan service_role/secret key ke web atau APK.
