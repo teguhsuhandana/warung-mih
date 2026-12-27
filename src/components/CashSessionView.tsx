@@ -14,7 +14,7 @@ export default function CashSessionView({session,storeId,role}:Props){
   ]);
   const current=open[0]??null;setActive(current);setHistory(old);
   if(current){
-   const rows:Movement[]=[];for(let offset=0;;offset+=1000){const page=await api<Movement[]>("cash_movements",{token:session.access_token,query:"select=direction,amount&store_id=eq."+storeId+"&session_id=eq."+current.id+"&category=not.in.(noncash_sale_qris,noncash_sale_transfer)&limit=1000&offset="+offset});rows.push(...page);if(page.length<1000)break;}
+   const rows:Movement[]=[];for(let offset=0;;offset+=1000){const page=await api<Movement[]>("cash_movements",{token:session.access_token,query:"select=direction,amount&store_id=eq."+storeId+"&session_id=eq."+current.id+"&is_test_data=eq.false&category=not.in.(noncash_sale_qris,noncash_sale_transfer)&limit=1000&offset="+offset});rows.push(...page);if(page.length<1000)break;}
    const ins=rows.filter(x=>x.direction==="in").reduce((a,x)=>a+Number(x.amount),0);
    const outs=rows.filter(x=>x.direction==="out").reduce((a,x)=>a+Number(x.amount),0);
    setExpected(Number(current.opening_cash)+ins-outs);
