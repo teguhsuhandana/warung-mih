@@ -20,13 +20,13 @@ import SalesHistoryView from "./SalesHistoryView";
 
 type Product = {
   id: string; code: string | null; name: string; unit: string; category: string;
-  sell_price: number; cost_price?: number; stock: number; min_stock: number; is_active: boolean;
+  sell_price: number | null; cost_price?: number | null; stock: number; min_stock: number; is_active: boolean;
 };
 type Props = { session: SupabaseSession; storeId: string; storeName: string; role: string };
 const money = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n || 0);
 const empty = { code: "", name: "", unit: "pcs", category: "Sembako", sell_price: "", cost_price: "", stock: "0", min_stock: "0" };
 const categories = ["Sembako", "Beras & bahan pokok", "Minyak & bumbu dapur", "Makanan & camilan", "Mi instan", "Minuman", "Kopi, teh & susu", "Perawatan tubuh", "Sabun & deterjen", "Perawatan bayi", "Obat & P3K", "Rokok & tembakau", "Alat tulis", "Plastik & kemasan", "Peralatan rumah tangga", "Gas & kebutuhan energi", "Pulsa & token listrik", "Lainnya"];
-type ImportProduct = { code:string|null; name:string; unit:string; category:string; sell_price:number; cost_price:number; stock:number; min_stock:number };
+type ImportProduct = { code:string|null; name:string; unit:string; category:string; sell_price:number|null; cost_price:number|null; stock:number; min_stock:number };
 const normalizeHeader=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 function parseImportNumber(raw:string){let s=String(raw??"").trim().replace(/[^0-9,.-]/g,"");if(!s)return 0;if(s.includes(",")&&s.includes(".")){s=s.lastIndexOf(",")>s.lastIndexOf(".")?s.replace(/\./g,"").replace(",","."):s.replace(/,/g,"");}else if(s.includes(","))s=s.replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");const n=Number(s);if(!Number.isFinite(n)||n<0)throw new Error("Angka tidak valid: "+raw);return n;}
 const HEADER_ALIASES={name:["namaproduk","namabarang","nama","productname","name","barang"],code:["kode","kodebarang","barcode","sku","kodeproduk","productcode"],unit:["satuan","unit"],category:["kategori","category","golongan"],sell_price:["hargajual","hargaecer","jual","sellprice","price"],cost_price:["hargamodal","hargabeli","modal","hpp","costprice","purchaseprice"],stock:["stok","jumlahstok","qty","stock","jumlah"],min_stock:["stokminimum","minimumstok","minstock","batasminimum"]} as const;
@@ -96,16 +96,16 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
     if(!file)return;setError("");setNotice("");setImportIssues([]);setImportPreview([]);
     try{
       const table=await readTable(file);const rows=table.rows.filter(r=>r.some(v=>v.trim()));
-      const headerAt=rows.slice(0,12).findIndex(r=>r.some(v=>(HEADER_ALIASES.name as readonly string[]).includes(normalizeHeader(v)))&&r.some(v=>(HEADER_ALIASES.sell_price as readonly string[]).includes(normalizeHeader(v))));
+      const headerAt=rows.slice(0,12).findIndex(r=>r.some(v=>(HEADER_ALIASES.name as readonly string[]).includes(normalizeHeader(v))));
       if(headerAt<0)throw new Error("Header kolom tidak dikenali. Minimal perlu Nama Produk, Harga Beli/Modal, dan Harga Jual.");
       const header=rows[headerAt].map(normalizeHeader);const col=(key:keyof typeof HEADER_ALIASES)=>header.findIndex(h=>(HEADER_ALIASES[key] as readonly string[]).includes(h));
       const nameCol=col("name"),sellCol=col("sell_price");
-      if(nameCol<0||sellCol<0)throw new Error("Kolom Nama Produk dan Harga Jual wajib tersedia.");
+      if(nameCol<0)throw new Error("Kolom Nama Produk wajib tersedia.");
       const read=(r:string[],key:keyof typeof HEADER_ALIASES)=>{const i=col(key);return i<0?"":(r[i]??"").trim();};
       const parsed:ImportProduct[]=[];const issues:string[]=[];const seen=new Set<string>();
       for(let i=headerAt+1;i<rows.length;i++){const r=rows[i];if(!r.some(v=>v.trim()))continue;const name=read(r,"name");if(!name){issues.push("Baris "+(i+1)+": nama produk kosong.");continue;}
         try{const code=read(r,"code")||null;if(code&&seen.has(code.toLowerCase())){issues.push("Baris "+(i+1)+": kode/barcode duplikat di file ("+code+").");continue;}if(code)seen.add(code.toLowerCase());
-          const sell_price=parseImportNumber(read(r,"sell_price"));const cost_price=parseImportNumber(read(r,"cost_price"));if(sell_price<=0||cost_price<=0)throw new Error("Harga beli dan harga jual wajib lebih dari Rp0; barang belum dapat dimasukkan.");parsed.push({code,name,unit:read(r,"unit")||"pcs",category:read(r,"category")||"Lainnya",sell_price,cost_price,stock:parseImportNumber(read(r,"stock")),min_stock:parseImportNumber(read(r,"min_stock"))});
+          const sellRaw=read(r,"sell_price");const costRaw=read(r,"cost_price");const sell_price=sellRaw?parseImportNumber(sellRaw)||null:null;const cost_price=costRaw?parseImportNumber(costRaw)||null:null;parsed.push({code,name,unit:read(r,"unit")||"pcs",category:read(r,"category")||"Lainnya",sell_price,cost_price,stock:0,min_stock:0});
         }catch(e){issues.push("Baris "+(i+1)+": "+(e instanceof Error?e.message:"angka tidak valid"));}
       }
       if(!parsed.length)throw new Error("Tidak ada baris produk valid untuk ditinjau.");
@@ -115,13 +115,13 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   }
   async function runImport(){
     if(!importPreview.length)return;setImportBusy(true);setError("");setNotice("");
-    try{const result=await api<{inserted:number}>("import_store_products",{rpc:true,method:"POST",token:session.access_token,body:{p_store_id:storeId,p_items:importPreview}});setNotice((result.inserted??importPreview.length)+" produk berhasil diimpor. Stok awal masuk ke kartu mutasi.");setImportPreview([]);setShowImport(false);setImportSource("");await load();}
+    try{const result=await api<{inserted:number}>("import_store_products",{rpc:true,method:"POST",token:session.access_token,body:{p_store_id:storeId,p_items:importPreview}});setNotice((result.inserted??importPreview.length)+" produk berhasil ditambahkan sebagai draft katalog. Harga jual dan stok tetap kosong/nol; lengkapi harga beli dan harga jual sebelum mengaktifkan barang di kasir.");setImportPreview([]);setShowImport(false);setImportSource("");await load();}
     catch(e){setError(e instanceof Error?e.message:"Impor gagal. Tidak ada data yang diubah karena proses bersifat atomik.");}
     finally{setImportBusy(false);}
   }
   function edit(p: Product) {
     setEditing(p.id);
-    setForm({ code: p.code ?? "", name: p.name, unit: p.unit, category: p.category, sell_price: String(p.sell_price), cost_price: String(p.cost_price), stock: String(p.stock), min_stock: String(p.min_stock) });
+    setForm({ code: p.code ?? "", name: p.name, unit: p.unit, category: p.category, sell_price: p.sell_price == null ? "" : String(p.sell_price), cost_price: p.cost_price == null ? "" : String(p.cost_price), stock: String(p.stock), min_stock: String(p.min_stock) });
     setShowForm(true); setTab("products"); window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function toggle(p: Product) {
