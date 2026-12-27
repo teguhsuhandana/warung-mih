@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { PackagePlus, Plus, Trash2, Search, Truck, ReceiptText } from "lucide-react";
 import { api, type SupabaseSession } from "../lib/supabase";
 
-type Product={id:string;name:string;code:string|null;unit:string;cost_price:number;stock:number};
+type Product={id:string;name:string;code:string|null;unit:string;cost_price:number;stock:number;is_active:boolean};
 type Supplier={id:string;name:string};
 type Purchase={id:string;invoice_no:string|null;total:number;paid_amount:number;purchased_at:string;status:string};
 type Line={product_id:string;qty:string;unit_cost:string};
@@ -15,7 +15,7 @@ export default function PurchasesView({session,storeId}:Props){
  const [items,setItems]=useState<Line[]>([emptyLine()]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const load=useCallback(async()=>{
   const [p,s,h]=await Promise.all([
-   api<Product[]>("products",{token:session.access_token,query:"select=id,name,code,unit,cost_price,stock&store_id=eq."+storeId+"&is_active=eq.true&is_test_data=eq.false&order=name.asc"}),
+   api<Product[]>("owner_products",{rpc:true,method:"POST",token:session.access_token,body:{p_store_id:storeId}}).then(rows=>rows.filter(p=>p.is_active)),
    api<Supplier[]>("suppliers",{token:session.access_token,query:"select=id,name&store_id=eq."+storeId+"&order=name.asc"}),
    api<Purchase[]>("purchases",{token:session.access_token,query:"select=id,invoice_no,total,paid_amount,purchased_at,status&store_id=eq."+storeId+"&order=purchased_at.desc&limit=30"})
   ]);setProducts(p);setSuppliers(s);setHistory(h);
