@@ -56,6 +56,8 @@ Workflow akan menaikkan versionCode sesuai nomor run, membangun APK release, mel
 
 ## 4. Validasi sebelum dipasang
 
+- APK debug lama menggunakan sertifikat debug Android, sedangkan APK release memakai keystore owner. Untuk pemasangan release pertama kali, hapus/uninstall APK debug terlebih dahulu; data transaksi tetap berada di Supabase, tetapi pengguna mungkin perlu login kembali.
+- Untuk pembaruan berikutnya, selalu gunakan keystore yang sama. Workflow menaikkan versionCode sesuai nomor run agar APK berikutnya dapat memperbarui instalasi release sebelumnya.
 - Pastikan workflow sukses.
 - Pastikan langkah `apksigner verify` sukses.
 - Cocokkan checksum SHA-256 bila file dipindahkan.
