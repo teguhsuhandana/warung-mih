@@ -133,3 +133,11 @@ button:disabled { cursor: not-allowed; }
 @media (min-width:640px) { .mih-product-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; } .mih-product-tile { padding:16px; } }
 @media (min-width:1280px) { .mih-product-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (prefers-reduced-motion:reduce) { .mih-product-tile,.mih-panel .divide-y > article { transition:none; } }
+
+
+.mih-mobile-product-list { display:grid; gap:10px; padding:12px; }
+.mih-mobile-product-card { border:1px solid #e9eee7; border-radius:17px; background:linear-gradient(145deg,#fff,#fbfcfa); padding:14px; box-shadow:0 4px 14px rgb(34 53 38 / 3%); }
+.mih-catalog-icon { display:grid; width:43px; height:43px; flex:0 0 43px; place-items:center; border-radius:14px; background:#eaf4ec; color:#3c7950; }
+@media (prefers-reduced-motion:no-preference) {
+ .mih-mobile-product-card { animation:mih-rise-in .3s ease both; }
+}
