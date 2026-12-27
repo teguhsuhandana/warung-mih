@@ -15,7 +15,7 @@ export default function PurchasesView({session,storeId}:Props){
  const [items,setItems]=useState<Line[]>([emptyLine()]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const load=useCallback(async()=>{
   const [p,s,h]=await Promise.all([
-   api<Product[]>("products",{token:session.access_token,query:"select=id,name,code,unit,cost_price,stock&store_id=eq."+storeId+"&is_active=eq.true&order=name.asc"}),
+   api<Product[]>("products",{token:session.access_token,query:"select=id,name,code,unit,cost_price,stock&store_id=eq."+storeId+"&is_active=eq.true&is_test_data=eq.false&order=name.asc"}),
    api<Supplier[]>("suppliers",{token:session.access_token,query:"select=id,name&store_id=eq."+storeId+"&order=name.asc"}),
    api<Purchase[]>("purchases",{token:session.access_token,query:"select=id,invoice_no,total,paid_amount,purchased_at,status&store_id=eq."+storeId+"&order=purchased_at.desc&limit=30"})
   ]);setProducts(p);setSuppliers(s);setHistory(h);
