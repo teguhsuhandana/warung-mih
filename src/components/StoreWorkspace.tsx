@@ -146,7 +146,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
     { id: "sales" as const, label: "Riwayat & retur", icon: RotateCcw }
   ].filter(item => role === "owner" || !["expenses", "purchases", "suppliers", "cashsession", "cashbook", "reports", "inventory", "debts", "sales"].includes(item.id));
   const go = (next: "overview" | "products" | "cashier" | "customers" | "suppliers" | "expenses" | "purchases" | "cashsession" | "cashbook" | "reports" | "inventory" | "debts" | "sales") => { setTab(next); setMobileMenu(false); setError(""); setNotice(""); };
-  const logout = () => signOut().finally(() => location.reload());
+  const logout = () => { void signOut().catch(() => undefined).finally(() => location.reload()); };
 
   return (
     <div className="mih-app min-h-screen bg-[#f7f8f5] text-[#202923]">
