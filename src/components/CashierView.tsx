@@ -16,7 +16,7 @@ export default function CashierView({session,storeId}:Props){
  const [receipt,setReceipt]=useState<CheckoutResult|null>(null),[cartOpen,setCartOpen]=useState(false);
  const [quickCustomerOpen,setQuickCustomerOpen]=useState(false),[quickCustomerName,setQuickCustomerName]=useState(""),[quickCustomerPhone,setQuickCustomerPhone]=useState(""),[savingCustomer,setSavingCustomer]=useState(false);
  async function load(){const [p,c]=await Promise.all([
-  api<Product[]>("products",{token:session.access_token,query:`select=id,code,name,unit,category,sell_price,stock,is_active&store_id=eq.${storeId}&is_active=eq.true&order=name.asc`}),
+  api<Product[]>("products",{token:session.access_token,query:`select=id,code,name,unit,category,sell_price,stock,is_active&store_id=eq.${storeId}&is_active=eq.true&is_test_data=eq.false&order=name.asc`}),
   api<Customer[]>("customers",{token:session.access_token,query:`select=id,name,phone&store_id=eq.${storeId}&order=name.asc`})
  ]);setProducts(p);setCustomers(c);}
  useEffect(()=>{load().catch(e=>setError(e.message));},[storeId,session.access_token]);
