@@ -36,7 +36,7 @@ export default function DebtSettlementView({session,storeId}:Props){
   setLoading(true);setError("");
   try{
    const [sales,purchases,customerPayments,supplierPayments]=await Promise.all([
-    fetchAll<Sale>("sales","select=id,receipt_no,total,paid_amount,sold_at,customers(name)&store_id=eq."+storeId+"&payment_method=eq.credit&status=eq.completed&order=sold_at.desc",token),
+    fetchAll<Sale>("sales","select=id,receipt_no,total,paid_amount,sold_at,customers(name)&store_id=eq."+storeId+"&is_test_data=eq.false&payment_method=eq.credit&status=eq.completed&order=sold_at.desc",token),
     fetchAll<Purchase>("purchases","select=id,invoice_no,total,paid_amount,purchased_at,suppliers(name)&store_id=eq."+storeId+"&status=eq.received&order=purchased_at.desc",token),
     fetchAll<Payment>("debt_payments","select=sale_id,amount&store_id=eq."+storeId,token),
     fetchAll<Payment>("supplier_payments","select=purchase_id,amount&store_id=eq."+storeId,token)
