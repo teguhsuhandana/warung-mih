@@ -210,6 +210,26 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
               {role==="owner"&&<div className="mih-stat-card"><div className="flex items-center justify-between"><span className="text-[11px] font-bold text-[#7d8b80]">Nilai modal stok</span><span className="mih-stat-icon bg-[#edf0fa] text-[#6979b4]"><CircleDollarSign size={18}/></span></div><div className="mt-4 text-[22px] font-black tracking-[-.04em] text-[#26352b]">{money(stockValue)}</div><div className="mt-1 text-[11px] text-[#9aa49b]">Estimasi dari harga modal × stok</div></div>}
             </section>
 
+            <section className="mih-menu-section mt-7">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div><div className="text-[10px] font-extrabold tracking-[.18em] text-[#8a978d]">AKSES CEPAT</div><h2 className="mt-1 text-xl font-black tracking-tight text-[#27342b]">Semua kebutuhan toko</h2><p className="mt-1 text-[11px] text-[#929d93]">Pilih fitur melalui ikon yang mudah dikenali.</p></div>
+                <span className="rounded-full border border-[#e5ebe3] bg-white px-3 py-1.5 text-[10px] font-bold text-[#718074]">{nav.length} fitur tersedia</span>
+              </div>
+              <div className="mih-menu-grid">
+                {nav.filter(n => n.id !== "overview").map((n, index) => {
+                  const Icon = n.icon;
+                  const tones = ["mint","blue","amber","violet","rose","teal"];
+                  const tone = tones[index % tones.length];
+                  const descriptions: Record<string,string> = { cashier:"Catat penjualan",products:"Kelola barang & stok",customers:"Data pelanggan",suppliers:"Data pemasok",expenses:"Catat biaya toko",purchases:"Barang masuk",cashsession:"Buka & tutup kasir",cashbook:"Arus uang toko",reports:"Pantau kinerja",inventory:"Cek persediaan",debts:"Tagihan & pembayaran",sales:"Transaksi terdahulu" };
+                  return <button key={n.id} onClick={() => go(n.id)} className={`mih-menu-tile mih-tone-${tone} ${n.id==="cashier"?"mih-menu-tile-primary":""}`}>
+                    <span className="mih-menu-icon"><Icon size={25} strokeWidth={2.1}/></span>
+                    <span className="mih-menu-copy"><strong>{n.label}</strong><small>{descriptions[n.id] ?? "Kelola fitur toko"}</small></span>
+                    <ArrowUpRight className="mih-menu-arrow" size={16}/>
+                  </button>;
+                })}
+              </div>
+            </section>
+
             <div className="mt-5 grid gap-4 xl:grid-cols-[1.45fr_.85fr]">
               <section className="mih-panel p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-[15px] font-extrabold text-[#2d3a31]">Perlu perhatian</h3><p className="mt-1 text-[11px] text-[#97a197]">Produk aktif yang sudah mencapai batas stok minimum.</p></div><button onClick={() => go("products")} className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#477451] hover:text-[#244f32]">Semua produk <ArrowRight size={14}/></button></div>
