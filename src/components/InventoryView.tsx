@@ -8,7 +8,7 @@ const label:Record<string,string>={opening:"Stok awal",purchase:"Pembelian",sale
 export default function InventoryView({session,storeId}:Props){
  const [products,setProducts]=useState<Product[]>([]),[moves,setMoves]=useState<Move[]>([]),[product,setProduct]=useState(""),[type,setType]=useState("opname"),[quantity,setQuantity]=useState("0"),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[search,setSearch]=useState("");
  const load=useCallback(async()=>{const [p,m]=await Promise.all([
-  api<Product[]>("products",{token:session.access_token,query:"select=id,name,code,unit,stock&store_id=eq."+storeId+"&is_active=eq.true&order=name.asc"}),
+  api<Product[]>("products",{token:session.access_token,query:"select=id,name,code,unit,stock&store_id=eq."+storeId+"&is_active=eq.true&is_test_data=eq.false&order=name.asc"}),
   api<Move[]>("stock_movements",{token:session.access_token,query:"select=id,product_id,movement_type,qty_delta,stock_before,stock_after,reason,created_at&store_id=eq."+storeId+"&order=created_at.desc&limit=200"})
  ]);setProducts(p);setMoves(m);if(!product&&p.length)setProduct(p[0].id);},[session.access_token,storeId,product]);
  useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
