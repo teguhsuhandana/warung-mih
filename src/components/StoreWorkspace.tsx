@@ -97,9 +97,9 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
     try{
       const table=await readTable(file);const rows=table.rows.filter(r=>r.some(v=>v.trim()));
       const headerAt=rows.slice(0,12).findIndex(r=>r.some(v=>(HEADER_ALIASES.name as readonly string[]).includes(normalizeHeader(v))));
-      if(headerAt<0)throw new Error("Header kolom tidak dikenali. Minimal perlu Nama Produk, Harga Beli/Modal, dan Harga Jual.");
+      if(headerAt<0)throw new Error("Header kolom tidak dikenali. File minimal harus memiliki kolom Nama Produk; kolom Kategori dianjurkan.");
       const header=rows[headerAt].map(normalizeHeader);const col=(key:keyof typeof HEADER_ALIASES)=>header.findIndex(h=>(HEADER_ALIASES[key] as readonly string[]).includes(h));
-      const nameCol=col("name"),sellCol=col("sell_price");
+      const nameCol=col("name");
       if(nameCol<0)throw new Error("Kolom Nama Produk wajib tersedia.");
       const read=(r:string[],key:keyof typeof HEADER_ALIASES)=>{const i=col(key);return i<0?"":(r[i]??"").trim();};
       const parsed:ImportProduct[]=[];const issues:string[]=[];const seen=new Set<string>();
