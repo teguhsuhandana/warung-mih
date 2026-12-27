@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import {
   Activity, AlertTriangle, ArrowDownToLine, ArrowRight, ArrowUpRight, Boxes,
   Check, ChevronDown, CircleDollarSign, Clock3, LayoutDashboard, LogOut,
-  Menu, Package, PackagePlus, Pencil, Plus, Search, Settings2, ShoppingBag,
+  Menu, Package, PackagePlus, Pencil, Plus, Search, Settings2, ShoppingBag, ShoppingCart,
   SlidersHorizontal, Sparkles, Store, X
 } from "lucide-react";
 import { api, signOut, type SupabaseSession } from "../lib/supabase";
