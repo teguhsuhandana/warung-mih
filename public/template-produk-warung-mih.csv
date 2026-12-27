@@ -1,1 +1,5 @@
-Nama Produk,Kode/Barcode,Satuan,Kategori,Harga Modal,Harga Jual,Stok,Stok Minimum
+nama_produk,kategori
+Contoh Beras Medium,Beras & bahan pokok
+Contoh Minyak Goreng,Minyak & bumbu dapur
+Contoh Sabun Mandi,Perawatan tubuh
+Contoh Mie Instan,Mi instan
