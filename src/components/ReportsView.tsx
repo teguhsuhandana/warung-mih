@@ -68,7 +68,7 @@ export default function ReportsView({ session, storeId }: Props) {
   try {
    const r = range(period);
    const [s, e, ret, p] = await Promise.all([
-    fetchAll<Sale>("sales", "select=id,total,subtotal,sold_at&store_id=eq." + storeId + "&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
+    fetchAll<Sale>("sales", "select=id,total,subtotal,sold_at&store_id=eq." + storeId + "&is_test_data=eq.false&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
     fetchAll<Expense>("expenses", "select=amount&store_id=eq." + storeId + "&expense_at=gte." + r.start + "&expense_at=lt." + r.end, session.access_token),
     fetchAll<SaleReturn>("sale_returns", "select=id,refund_amount,returned_at&store_id=eq." + storeId + "&returned_at=gte." + r.start + "&returned_at=lt." + r.end, session.access_token),
     fetchAll<Product>("products", "select=id,code,name,category,unit,stock,sell_price,cost_price,is_active&store_id=eq." + storeId + "&order=name.asc", session.access_token)
