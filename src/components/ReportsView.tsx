@@ -35,6 +35,7 @@ async function fetchAll<T>(table: string, query: string, token: string): Promise
  }
 }
 async function fetchByIds<T>(table: string, select: string, column: string, ids: string[], storeId: string, token: string): Promise<T[]> {
+ if (ids.length === 0) return [];
  const all: T[] = [];
  for (let i = 0; i < ids.length; i += 100) {
   const batch = ids.slice(i, i + 100);
