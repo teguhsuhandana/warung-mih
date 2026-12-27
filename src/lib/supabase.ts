@@ -12,7 +12,7 @@ async function authRequest(path: string, body?: unknown, token?: string) {
 }
 export async function signIn(email:string,password:string) { const p=await authRequest("token?grant_type=password",{email,password}); if(!p.access_token||!p.refresh_token) throw new Error("Login belum menghasilkan sesi. Periksa verifikasi email."); const s:SupabaseSession={...p,expires_at:Math.floor(Date.now()/1000)+(p.expires_in??3600)}; saveSession(s); return s; }
 export async function signUp(email:string,password:string) { return authRequest("signup",{email,password}); }
-export async function signOut() { const s=readSession(); if(s) await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${s.access_token}`}}); saveSession(null); }
+export async function signOut() { const s=readSession(); try { if(s) await fetch(`${SUPABASE_URL}/auth/v1/logout`,{method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${s.access_token}`}}); } finally { saveSession(null); } }
 async function validAccessToken(fallback:string) { const c=readSession(); if(!c?.refresh_token||!c.expires_at||c.expires_at>Math.floor(Date.now()/1000)+60) return c?.access_token??fallback; const p=await authRequest("token?grant_type=refresh_token",{refresh_token:c.refresh_token}); const n:SupabaseSession={...p,expires_at:Math.floor(Date.now()/1000)+(p.expires_in??3600)}; saveSession(n); return n.access_token; }
 export async function api<T>(tableOrRpc:string,options:{method?:string;query?:string;body?:unknown;prefer?:string;token:string;rpc?:boolean}):Promise<T> {
  const path=options.rpc?`rpc/${tableOrRpc}`:tableOrRpc; const token=await validAccessToken(options.token);
