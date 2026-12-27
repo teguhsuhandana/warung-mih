@@ -7,7 +7,7 @@ type Item = { sale_id: string; product_id: string | null; product_name: string; 
 type Product = { id: string; code: string | null; name: string; category: string; unit: string; stock: number; sell_price: number; cost_price: number; is_active: boolean };
 type Expense = { amount: number };
 type SaleReturn = { id: string; refund_amount: number; returned_at: string };
-type ReturnedLine = { product_id: string | null; product_name: string; qty: number; unit_price: number; restocked: boolean; sale_items: { unit_cost: number; sale_id: string } | null };
+type ReturnedLine = { product_id: string | null; product_name: string; qty: number; unit_price: number; restocked: boolean; sale_items: { unit_cost: number; sale_id: string; sales: { total: number; subtotal: number } | null } | null };
 type Props = { session: SupabaseSession; storeId: string };
 type Period = "today" | "7days" | "month";
 type ProductFilter = "best_selling" | "most_profitable" | "rarely_sold" | "not_sold" | "returned";
@@ -75,7 +75,7 @@ export default function ReportsView({ session, storeId }: Props) {
    ]);
    const [lines, returnLines] = await Promise.all([
     fetchByIds<Item>("sale_items", "sale_id,product_id,product_name,product_code,unit,qty,unit_price,unit_cost,line_total", "sale_id", s.map(x => x.id), storeId, session.access_token),
-    fetchByIds<ReturnedLine>("sale_return_items", "product_id,product_name,qty,unit_price,restocked,sale_items(unit_cost,sale_id)", "return_id", ret.map(x => x.id), storeId, session.access_token)
+    fetchByIds<ReturnedLine>("sale_return_items", "product_id,product_name,qty,unit_price,restocked,sale_items(unit_cost,sale_id,sales(total,subtotal))", "return_id", ret.map(x => x.id), storeId, session.access_token)
    ]);
    setSales(s); setExpenses(e); setReturns(ret); setItems(lines); setReturnedLines(returnLines); setProducts(p);
   } catch (e) {
@@ -118,7 +118,8 @@ export default function ReportsView({ session, storeId }: Props) {
    let m=map.get(key);
    if (!m) { m={id:key,name:line.product_name,code:"—",category:"Produk historis",unit:"pcs",stock:0,active:false,qty:0,transactions:0,revenue:0,cogs:0,profit:0,returnQty:0,returnValue:0};map.set(key,m); }
    const qty=Number(line.qty)||0;
-   const ratio=line.sale_items?.sale_id ? (saleRatios.get(line.sale_items.sale_id) ?? 1) : 1;
+   const originalSale=line.sale_items?.sales;
+   const ratio=originalSale && Number(originalSale.subtotal)>0 ? Number(originalSale.total)/Number(originalSale.subtotal) : line.sale_items?.sale_id ? (saleRatios.get(line.sale_items.sale_id) ?? 1) : 1;
    m.returnQty+=qty; m.returnValue+=qty*(Number(line.unit_price)||0)*ratio;
    m.revenue-=qty*(Number(line.unit_price)||0)*ratio;
    if(line.restocked) m.cogs-=qty*Number(line.sale_items?.unit_cost||0);
