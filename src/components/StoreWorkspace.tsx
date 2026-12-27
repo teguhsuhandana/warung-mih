@@ -35,6 +35,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("Semua kategori");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -57,9 +58,11 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
 
   useEffect(() => { load().catch(e => setError(e.message)); }, [load]);
 
+  const categoryOptions = useMemo(() => [...new Set([...categories, ...products.map(p => p.category).filter(Boolean)])].sort((a,b) => a.localeCompare(b, "id")), [products]);
   const visible = useMemo(() => products.filter(p =>
+    (categoryFilter === "Semua kategori" || p.category === categoryFilter) &&
     `${p.name} ${p.code ?? ""} ${p.category}`.toLowerCase().includes(search.toLowerCase())
-  ), [products, search]);
+  ), [products, search, categoryFilter]);
   const active = products.filter(p => p.is_active);
   const low = active.filter(p => p.stock <= p.min_stock);
   const stockValue = active.reduce((sum, p) => sum + Number(p.cost_price || 0) * Number(p.stock || 0), 0);
@@ -70,12 +73,13 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
     const payload = {
       store_id: storeId, code: form.code.trim() || null, name: form.name.trim(),
       unit: form.unit.trim() || "pcs", category: form.category.trim() || "lainnya",
-      sell_price: Number(form.sell_price), cost_price: Number(form.cost_price || 0),
+      sell_price: Number(form.sell_price), cost_price: Number(form.cost_price),
       stock: Number(form.stock || 0), min_stock: Number(form.min_stock || 0)
     };
-    if (!payload.name || !Number.isFinite(payload.sell_price) || payload.sell_price < 0 ||
-      [payload.cost_price, payload.stock, payload.min_stock].some(n => !Number.isFinite(n) || n < 0)) {
-      setError("Periksa nama, harga, modal, dan stok. Nilai tidak boleh negatif."); setBusy(false); return;
+    if (!payload.name || !Number.isFinite(payload.sell_price) || payload.sell_price <= 0 ||
+      !Number.isFinite(payload.cost_price) || payload.cost_price <= 0 ||
+      [payload.stock, payload.min_stock].some(n => !Number.isFinite(n) || n < 0)) {
+      setError("Nama wajib diisi. Harga beli dan harga jual harus lebih dari Rp0; stok tidak boleh negatif."); setBusy(false); return;
     }
     try {
       if (editing) {
@@ -101,7 +105,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
       const parsed:ImportProduct[]=[];const issues:string[]=[];const seen=new Set<string>();
       for(let i=headerAt+1;i<rows.length;i++){const r=rows[i];if(!r.some(v=>v.trim()))continue;const name=read(r,"name");if(!name){issues.push("Baris "+(i+1)+": nama produk kosong.");continue;}
         try{const code=read(r,"code")||null;if(code&&seen.has(code.toLowerCase())){issues.push("Baris "+(i+1)+": kode/barcode duplikat di file ("+code+").");continue;}if(code)seen.add(code.toLowerCase());
-          const sell_price=parseImportNumber(read(r,"sell_price"));const cost_price=parseImportNumber(read(r,"cost_price"));if(sell_price<=0||cost_price<=0)throw new Error("Harga beli dan harga jual wajib lebih dari Rp0; barang belum dapat dimasukkan.");parsed.push({code,name,unit:read(r,"unit")||"pcs",category:read(r,"category")||"Sembako",sell_price,cost_price,stock:parseImportNumber(read(r,"stock")),min_stock:parseImportNumber(read(r,"min_stock"))});
+          const sell_price=parseImportNumber(read(r,"sell_price"));const cost_price=parseImportNumber(read(r,"cost_price"));if(sell_price<=0||cost_price<=0)throw new Error("Harga beli dan harga jual wajib lebih dari Rp0; barang belum dapat dimasukkan.");parsed.push({code,name,unit:read(r,"unit")||"pcs",category:read(r,"category")||"Lainnya",sell_price,cost_price,stock:parseImportNumber(read(r,"stock")),min_stock:parseImportNumber(read(r,"min_stock"))});
         }catch(e){issues.push("Baris "+(i+1)+": "+(e instanceof Error?e.message:"angka tidak valid"));}
       }
       if(!parsed.length)throw new Error("Tidak ada baris produk valid untuk ditinjau.");
@@ -227,7 +231,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <label className="mih-label sm:col-span-2">Nama produk<input required value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Contoh: Beras Ramos 5 kg" className="field mt-2"/></label>
                 <label className="mih-label">Kode / barcode<input value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))} placeholder="Scan atau ketik kode" className="field mt-2"/></label>
-                <label className="mih-label">Kategori<select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} className="field mt-2">{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+                <label className="mih-label">Kategori barang<input list="mih-product-categories" value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} placeholder="Pilih atau ketik kategori baru" className="field mt-2"/><datalist id="mih-product-categories">{categoryOptions.map(c=><option key={c} value={c}/>)}</datalist><span className="mt-1 block text-[9px] text-[#9aa49b]">Bisa pilih kategori tersedia atau ketik kategori baru.</span></label>
                 <label className="mih-label">Harga jual (Rp) *<input required min="1" type="number" value={form.sell_price} onChange={e=>setForm(f=>({...f,sell_price:e.target.value}))} placeholder="0" className="field mt-2"/></label>
                 <label className="mih-label">Harga beli / modal (Rp) *<input required min="1" type="number" value={form.cost_price} onChange={e=>setForm(f=>({...f,cost_price:e.target.value}))} placeholder="0" className="field mt-2"/></label>
                 <label className="mih-label">Stok awal / saat ini<input min="0" type="number" disabled={Boolean(editing)} value={form.stock} onChange={e=>setForm(f=>({...f,stock:e.target.value}))} className="field mt-2 disabled:bg-[#f1f3ef]"/>{editing&&<span className="mt-1 block text-[9px] text-[#9aa49b]">Gunakan Stok opname untuk mengubah jumlah stok agar tercatat di kartu mutasi.</span>}</label>
@@ -237,7 +241,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
               <div className="mt-5 flex flex-wrap gap-2"><button disabled={busy} className="rounded-xl bg-[#234d35] px-5 py-3 text-xs font-extrabold text-white transition hover:bg-[#173d28] disabled:opacity-50">{busy ? "Menyimpan…" : editing ? "Simpan perubahan" : "Simpan produk"}</button><button type="button" onClick={reset} className="rounded-xl border border-[#e4e9e2] px-5 py-3 text-xs font-bold text-[#657267] hover:bg-[#f7f9f5]">Batal</button></div>
             </form>}
             <section className="mih-panel overflow-hidden">
-              <div className="flex flex-col gap-3 border-b border-[#eff2ed] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-sm font-extrabold text-[#2d3a31]">Daftar produk</h2><p className="mt-1 text-[10px] text-[#9aa49b]">{products.length} produk tersimpan di database</p></div><div className="relative w-full sm:max-w-[300px]"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba69c]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama, kode, kategori..." className="field pl-9"/></div></div>
+              <div className="flex flex-col gap-3 border-b border-[#eff2ed] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-sm font-extrabold text-[#2d3a31]">Daftar produk</h2><p className="mt-1 text-[10px] text-[#9aa49b]">{products.length} produk tersimpan di database</p></div><div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} className="field sm:min-w-[190px]"><option>Semua kategori</option>{categoryOptions.map(c=><option key={c} value={c}>{c}</option>)}</select><div className="relative w-full sm:w-[260px]"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba69c]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama, kode..." className="field pl-9"/></div></div></div>
               <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[760px] text-left"><thead className="bg-[#fafbf8] text-[9px] font-extrabold uppercase tracking-[.14em] text-[#9aa49b]"><tr><th className="px-5 py-4">Nama produk</th><th className="py-4">Kategori</th><th className="py-4">Stok</th><th className="py-4">Harga modal</th><th className="py-4">Harga jual</th><th className="py-4">Status</th>{role==="owner"&&<th className="px-5 py-4">Aksi</th>}</tr></thead><tbody>{visible.map(p=><tr key={p.id} className="border-t border-[#f0f2ed] transition hover:bg-[#fbfcf9]"><td className="px-5 py-4"><div className="font-bold text-[12px] text-[#3b493e]">{p.name}</div><div className="mt-1 text-[10px] text-[#a0aaa1]">{p.code || "Tanpa kode"} · {p.unit}</div></td><td className="text-[11px] text-[#78857a]">{p.category}</td><td><span className={`rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold ${p.stock<=p.min_stock?"bg-[#fff3df] text-[#b17a24]":"bg-[#f0f4ef] text-[#5d705f]"}`}>{p.stock} {p.unit}</span></td><td className="text-[11px] text-[#78857a]">{money(p.cost_price)}</td><td className="text-[11px] font-extrabold text-[#3d4b40]">{money(p.sell_price)}</td><td><span className={`rounded-full px-2.5 py-1 text-[9px] font-extrabold ${p.is_active?"bg-[#eaf5ed] text-[#438255]":"bg-[#f0f1ef] text-[#879087]"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></td>{role==="owner"&&<td className="px-5"><div className="flex items-center gap-3"><button onClick={()=>edit(p)} className="text-[#477451] hover:text-[#244f32]" title="Ubah"><Pencil size={15}/></button><button disabled={busy} onClick={()=>toggle(p)} className="text-[#9aa49b] hover:text-[#b14f45]" title={p.is_active?"Nonaktifkan":"Aktifkan"}><Settings2 size={16}/></button></div></td>}</tr>)}</tbody></table></div>
               <div className="divide-y divide-[#eff2ed] md:hidden">{visible.map(p=><article key={p.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate text-[12px] font-extrabold text-[#39473c]">{p.name}</div><div className="mt-1 text-[10px] text-[#9aa49b]">{p.code || "Tanpa kode"} · {p.category}</div></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold ${p.is_active?"bg-[#eaf5ed] text-[#438255]":"bg-[#f0f1ef] text-[#879087]"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></div><div className="mt-3 grid grid-cols-3 gap-2"><div><div className="text-[9px] text-[#9aa49b]">Stok</div><div className="mt-1 text-[11px] font-extrabold text-[#465448]">{p.stock} {p.unit}</div></div><div><div className="text-[9px] text-[#9aa49b]">Modal</div><div className="mt-1 text-[10px] font-bold text-[#78857a]">{money(p.cost_price)}</div></div><div><div className="text-[9px] text-[#9aa49b]">Harga jual</div><div className="mt-1 text-[10px] font-extrabold text-[#465448]">{money(p.sell_price)}</div></div></div>{role==="owner"&&<div className="mt-3 flex gap-4 border-t border-[#f0f2ed] pt-3"><button onClick={()=>edit(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#477451]"><Pencil size={13}/>Ubah</button><button disabled={busy} onClick={()=>toggle(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#8c968d]"><Settings2 size={13}/>{p.is_active?"Nonaktifkan":"Aktifkan"}</button></div>}</article>)}</div>
               {visible.length===0&&<div className="px-5 py-16 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#f1f4ef] text-[#89978a]"><Package size={21}/></div><div className="mt-3 text-xs font-bold text-[#536157]">{search ? "Produk tidak ditemukan" : "Belum ada produk"}</div><p className="mt-1 text-[10px] text-[#9aa49b]">{search ? "Coba kata kunci yang berbeda." : "Tambahkan produk pertama ke katalog toko."}</p></div>}
