@@ -71,7 +71,7 @@ export default function ReportsView({ session, storeId }: Props) {
     fetchAll<Sale>("sales", "select=id,total,subtotal,sold_at&store_id=eq." + storeId + "&is_test_data=eq.false&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
     fetchAll<Expense>("expenses", "select=amount&store_id=eq." + storeId + "&expense_at=gte." + r.start + "&expense_at=lt." + r.end, session.access_token),
     fetchAll<SaleReturn>("sale_returns", "select=id,refund_amount,returned_at&store_id=eq." + storeId + "&is_test_data=eq.false&returned_at=gte." + r.start + "&returned_at=lt." + r.end, session.access_token),
-    fetchAll<Product>("products", "select=id,code,name,category,unit,stock,sell_price,cost_price,is_active&store_id=eq." + storeId + "&is_test_data=eq.false&order=name.asc", session.access_token)
+    api<Product[]>("owner_products", { rpc: true, method: "POST", token: session.access_token, body: { p_store_id: storeId } })
    ]);
    const [lines, returnLines] = await Promise.all([
     fetchByIds<Item>("sale_items", "sale_id,product_id,product_name,product_code,unit,qty,unit_price,unit_cost,line_total", "sale_id", s.map(x => x.id), storeId, session.access_token),
