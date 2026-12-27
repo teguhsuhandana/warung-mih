@@ -50,15 +50,9 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   const [importBusy,setImportBusy]=useState(false);
 
   const load = useCallback(async () => {
-    const owner = role === "owner";
-    const source = owner ? "products" : "cashier_products";
-    const fields = owner
-      ? "id,code,name,unit,category,sell_price,cost_price,stock,min_stock,is_active"
-      : "id,code,name,unit,category,sell_price,stock,min_stock,is_active";
-    const rows = await api<Product[]>(source, {
-      token: session.access_token,
-      query: `select=${fields}&store_id=eq.${storeId}&is_test_data=eq.false&order=name.asc`
-    });
+    const rows = role === "owner"
+      ? await api<Product[]>("owner_products", { rpc: true, method: "POST", token: session.access_token, body: { p_store_id: storeId } })
+      : await api<Product[]>("cashier_products", { rpc: true, method: "POST", token: session.access_token, body: { p_store_id: storeId } });
     setProducts(rows);
   }, [session.access_token, storeId, role]);
 
