@@ -52,7 +52,7 @@ export default function DebtSettlementView({session,storeId}:Props){
    const rpc=mode==="customer"?"record_customer_debt_payment":"record_supplier_debt_payment";
    const args=mode==="customer"?{p_store_id:storeId,p_sale_id:selected.id,p_amount:n,p_payment_method:method,p_notes:notes||null}:{p_store_id:storeId,p_purchase_id:selected.id,p_amount:n,p_payment_method:method,p_notes:notes||null};
    await api(rpc,{rpc:true,method:"POST",token,body:args});
-   setNotice("Pembayaran berhasil disimpan dan mutasi kas tercatat.");setSelected(null);setAmount("");setNotes("");await load();
+   setNotice("Pembayaran berhasil disimpan. Saldo buku kas hanya berubah untuk pembayaran tunai.");setSelected(null);setAmount("");setNotes("");await load();
   }catch(e){setError(e instanceof Error?e.message:"Pembayaran gagal dicatat.");}
   finally{setBusy(false);}
  };
