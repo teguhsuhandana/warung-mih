@@ -52,7 +52,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   const load = useCallback(async () => {
     const rows = await api<Product[]>("products", {
       token: session.access_token,
-      query: `select=id,code,name,unit,category,sell_price,cost_price,stock,min_stock,is_active&store_id=eq.${storeId}&order=name.asc`
+      query: `select=id,code,name,unit,category,sell_price,cost_price,stock,min_stock,is_active&store_id=eq.${storeId}&is_test_data=eq.false&order=name.asc`
     });
     setProducts(rows);
   }, [session.access_token, storeId]);
