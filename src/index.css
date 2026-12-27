@@ -141,3 +141,52 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion:no-preference) {
  .mih-mobile-product-card { animation:mih-rise-in .3s ease both; }
 }
+
+
+/* Consistent operational screens: forms, reports, lists and touch controls */
+.mih-panel {
+  border-color:#e6ece4;
+  box-shadow:0 7px 24px rgb(34 53 38 / 4%);
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+.mih-panel:focus-within { border-color:#d5e3d5; }
+.mih-stat-card {
+  position:relative; overflow:hidden;
+  background:linear-gradient(145deg,#fff 0%,#fcfdfa 100%);
+}
+.mih-stat-card::after {
+  position:absolute; right:-28px; bottom:-42px; width:112px; height:112px;
+  border-radius:50%; background:#eaf3e9; content:""; opacity:.45; pointer-events:none;
+}
+.mih-stat-card > * { position:relative; z-index:1; }
+.mih-label { line-height:1.55; }
+.field {
+  min-height:46px; border-color:#e0e8df; border-radius:13px;
+  background-color:#fff; font-size:13px;
+}
+textarea.field { min-height:92px; resize:vertical; }
+.field:hover:not(:focus) { border-color:#cbd8cb; }
+.field:focus-visible { border-color:#57835e; box-shadow:0 0 0 4px rgb(77 125 83 / 12%); }
+button:focus-visible, a:focus-visible {
+  outline:3px solid rgb(87 131 94 / 35%); outline-offset:2px;
+}
+section button:not(:disabled) { -webkit-tap-highlight-color:transparent; }
+section button:disabled { opacity:.58; }
+section .mih-panel h2, section .mih-panel h3 { letter-spacing:-.015em; }
+section table { border-collapse:separate; border-spacing:0; }
+section table thead th { white-space:nowrap; }
+section table tbody tr:last-child td { border-bottom:0; }
+section table tbody tr:hover { background:#f8faf7; }
+section .divide-y > article { transition:background .16s ease; }
+section .divide-y > article:hover { background:#fafcf9; }
+section input[type="checkbox"], section input[type="radio"] { accent-color:#34754a; }
+section select.field { padding-right:34px; }
+@media (max-width:640px) {
+  section .mih-panel { border-radius:17px; }
+  section .mih-panel.p-5 { padding:15px; }
+  section .mih-stat-card { border-radius:17px; }
+  section form .field { min-height:48px; font-size:14px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mih-panel,.mih-stat-card,.field,section .divide-y > article { transition:none; }
+}
