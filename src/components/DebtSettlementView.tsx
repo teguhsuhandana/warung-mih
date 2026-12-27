@@ -8,6 +8,15 @@ type Purchase = { id:string; invoice_no:string|null; total:number; paid_amount:n
 type Payment = { sale_id?:string; purchase_id?:string; amount:number };
 type Item = { id:string; ref:string; party:string; total:number; paid:number; due:number; date:string; kind:"customer"|"supplier" };
 const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
+async function fetchAll<T>(table:string,query:string,token:string):Promise<T[]>{
+ const all:T[]=[];
+ for(let offset=0;;offset+=1000){
+  const page=await api<T[]>(table,{token,query:query+"&limit=1000&offset="+offset});
+  all.push(...page);
+  if(page.length<1000)return all;
+ }
+}
+
 
 export default function DebtSettlementView({session,storeId}:Props){
  const [mode,setMode]=useState<"customer"|"supplier">("customer");
@@ -27,10 +36,10 @@ export default function DebtSettlementView({session,storeId}:Props){
   setLoading(true);setError("");
   try{
    const [sales,purchases,customerPayments,supplierPayments]=await Promise.all([
-    api<Sale[]>("sales",{token,query:"select=id,receipt_no,total,paid_amount,sold_at,customers(name)&store_id=eq."+storeId+"&payment_method=eq.credit&status=eq.completed&order=sold_at.desc&limit=500"}),
-    api<Purchase[]>("purchases",{token,query:"select=id,invoice_no,total,paid_amount,purchased_at,suppliers(name)&store_id=eq."+storeId+"&status=eq.received&order=purchased_at.desc&limit=500"}),
-    api<Payment[]>("debt_payments",{token,query:"select=sale_id,amount&store_id=eq."+storeId}),
-    api<Payment[]>("supplier_payments",{token,query:"select=purchase_id,amount&store_id=eq."+storeId})
+    fetchAll<Sale>("sales","select=id,receipt_no,total,paid_amount,sold_at,customers(name)&store_id=eq."+storeId+"&payment_method=eq.credit&status=eq.completed&order=sold_at.desc",token),
+    fetchAll<Purchase>("purchases","select=id,invoice_no,total,paid_amount,purchased_at,suppliers(name)&store_id=eq."+storeId+"&status=eq.received&order=purchased_at.desc",token),
+    fetchAll<Payment>("debt_payments","select=sale_id,amount&store_id=eq."+storeId,token),
+    fetchAll<Payment>("supplier_payments","select=purchase_id,amount&store_id=eq."+storeId,token)
    ]);
    const cp=new Map<string,number>(); customerPayments.forEach(p=>{if(p.sale_id)cp.set(p.sale_id,(cp.get(p.sale_id)||0)+Number(p.amount));});
    const sp=new Map<string,number>(); supplierPayments.forEach(p=>{if(p.purchase_id)sp.set(p.purchase_id,(sp.get(p.purchase_id)||0)+Number(p.amount));});
