@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import {
   Activity, AlertTriangle, ArrowDownToLine, ClipboardList, ArrowRight, ArrowUpRight, Boxes, HandCoins,
   Check, ChevronDown, CircleDollarSign, Clock3, LayoutDashboard, LogOut,
-  Menu, Package, PackagePlus, Pencil, Plus, Search, Settings2, ShoppingBag, ShoppingCart,
+  Menu, Package, PackagePlus, Pencil, Plus, RotateCcw, Search, Settings2, ShoppingBag, ShoppingCart,
   SlidersHorizontal, Sparkles, Store, X
 } from "lucide-react";
 import { api, signOut, type SupabaseSession } from "../lib/supabase";
@@ -15,6 +15,7 @@ import CashbookView from "./CashbookView";
 import ReportsView from "./ReportsView";
 import InventoryView from "./InventoryView";
 import DebtSettlementView from "./DebtSettlementView";
+import SalesHistoryView from "./SalesHistoryView";
 
 type Product = {
   id: string; code: string | null; name: string; unit: string; category: string;
@@ -37,7 +38,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [tab, setTab] = useState<"overview" | "products" | "cashier" | "customers" | "suppliers" | "expenses" | "purchases" | "cashbook" | "reports" | "inventory" | "debts">("overview");
+  const [tab, setTab] = useState<"overview" | "products" | "cashier" | "customers" | "suppliers" | "expenses" | "purchases" | "cashbook" | "reports" | "inventory" | "debts" | "sales">("overview");
   const [showForm, setShowForm] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);\n  const [showImport,setShowImport]=useState(false);\n  const [importPreview,setImportPreview]=useState<ImportProduct[]>([]);\n  const [importSource,setImportSource]=useState("");\n  const [importIssues,setImportIssues]=useState<string[]>([]);\n  const [importBusy,setImportBusy]=useState(false);
 
@@ -104,9 +105,10 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
     { id: "cashbook" as const, label: "Buku kas", icon: CircleDollarSign },
     { id: "reports" as const, label: "Laporan", icon: Activity },
     { id: "inventory" as const, label: "Stok opname", icon: ClipboardList },
-    { id: "debts" as const, label: "Piutang & utang", icon: HandCoins }
-  ].filter(item => role === "owner" || !["expenses", "purchases", "suppliers", "reports", "inventory", "debts"].includes(item.id));
-  const go = (next: "overview" | "products" | "cashier" | "customers" | "suppliers" | "expenses" | "purchases" | "cashbook" | "reports" | "inventory" | "debts") => { setTab(next); setMobileMenu(false); setError(""); setNotice(""); };
+    { id: "debts" as const, label: "Piutang & utang", icon: HandCoins },
+    { id: "sales" as const, label: "Riwayat & retur", icon: RotateCcw }
+  ].filter(item => role === "owner" || !["expenses", "purchases", "suppliers", "reports", "inventory", "debts", "sales"].includes(item.id));
+  const go = (next: "overview" | "products" | "cashier" | "customers" | "suppliers" | "expenses" | "purchases" | "cashbook" | "reports" | "inventory" | "debts" | "sales") => { setTab(next); setMobileMenu(false); setError(""); setNotice(""); };
   const logout = () => signOut().finally(() => location.reload());
 
   return (
@@ -137,7 +139,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <button className="mih-icon-btn lg:hidden" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Buka menu">{mobileMenu ? <X size={19}/> : <Menu size={19}/>}</button>
-              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : tab === "products" ? "Produk & stok" : tab === "cashier" ? "Kasir" : tab === "customers" ? "Pelanggan" : tab === "suppliers" ? "Pemasok" : tab === "expenses" ? "Pengeluaran" : tab === "purchases" ? "Pembelian" : tab === "cashbook" ? "Buku kas" : tab === "reports" ? "Laporan" : tab === "debts" ? "Piutang & utang" : "Stok opname"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
+              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : tab === "products" ? "Produk & stok" : tab === "cashier" ? "Kasir" : tab === "customers" ? "Pelanggan" : tab === "suppliers" ? "Pemasok" : tab === "expenses" ? "Pengeluaran" : tab === "purchases" ? "Pembelian" : tab === "cashbook" ? "Buku kas" : tab === "reports" ? "Laporan" : tab === "debts" ? "Piutang & utang" : tab === "sales" ? "Riwayat & retur" : "Stok opname"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="hidden items-center gap-2 rounded-full border border-[#e7eee8] bg-[#f8fbf8] px-3 py-2 text-[11px] font-bold text-[#53765f] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Data cloud aktif</div>
@@ -207,7 +209,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
               <div className="divide-y divide-[#eff2ed] md:hidden">{visible.map(p=><article key={p.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate text-[12px] font-extrabold text-[#39473c]">{p.name}</div><div className="mt-1 text-[10px] text-[#9aa49b]">{p.code || "Tanpa kode"} · {p.category}</div></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold ${p.is_active?"bg-[#eaf5ed] text-[#438255]":"bg-[#f0f1ef] text-[#879087]"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></div><div className="mt-3 grid grid-cols-3 gap-2"><div><div className="text-[9px] text-[#9aa49b]">Stok</div><div className="mt-1 text-[11px] font-extrabold text-[#465448]">{p.stock} {p.unit}</div></div><div><div className="text-[9px] text-[#9aa49b]">Modal</div><div className="mt-1 text-[10px] font-bold text-[#78857a]">{money(p.cost_price)}</div></div><div><div className="text-[9px] text-[#9aa49b]">Harga jual</div><div className="mt-1 text-[10px] font-extrabold text-[#465448]">{money(p.sell_price)}</div></div></div>{role==="owner"&&<div className="mt-3 flex gap-4 border-t border-[#f0f2ed] pt-3"><button onClick={()=>edit(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#477451]"><Pencil size={13}/>Ubah</button><button disabled={busy} onClick={()=>toggle(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#8c968d]"><Settings2 size={13}/>{p.is_active?"Nonaktifkan":"Aktifkan"}</button></div>}</article>)}</div>
               {visible.length===0&&<div className="px-5 py-16 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#f1f4ef] text-[#89978a]"><Package size={21}/></div><div className="mt-3 text-xs font-bold text-[#536157]">{search ? "Produk tidak ditemukan" : "Belum ada produk"}</div><p className="mt-1 text-[10px] text-[#9aa49b]">{search ? "Coba kata kunci yang berbeda." : "Tambahkan produk pertama ke katalog toko."}</p></div>}
             </section>
-          </> : tab === "cashier" ? <CashierView session={session} storeId={storeId} /> : tab === "expenses" ? <ExpensesView session={session} storeId={storeId} /> : tab === "purchases" ? <PurchasesView session={session} storeId={storeId} /> : tab === "cashbook" ? <CashbookView session={session} storeId={storeId} role={role} /> : tab === "reports" ? <ReportsView session={session} storeId={storeId} /> : tab === "inventory" ? <InventoryView session={session} storeId={storeId} /> : tab === "debts" ? <DebtSettlementView session={session} storeId={storeId} /> : <ContactsView session={session} storeId={storeId} kind={tab} role={role} />}
+          </> : tab === "cashier" ? <CashierView session={session} storeId={storeId} /> : tab === "expenses" ? <ExpensesView session={session} storeId={storeId} /> : tab === "purchases" ? <PurchasesView session={session} storeId={storeId} /> : tab === "cashbook" ? <CashbookView session={session} storeId={storeId} role={role} /> : tab === "reports" ? <ReportsView session={session} storeId={storeId} /> : tab === "inventory" ? <InventoryView session={session} storeId={storeId} /> : tab === "debts" ? <DebtSettlementView session={session} storeId={storeId} /> : tab === "sales" ? <SalesHistoryView session={session} storeId={storeId} /> : <ContactsView session={session} storeId={storeId} kind={tab} role={role} />}
           {error && <div className="mt-4 rounded-xl border border-[#f0d4d0] bg-[#fff4f2] p-3 text-xs font-medium text-[#a34f47]">{error}</div>}
           {notice && <div className="mt-4 rounded-xl border border-[#d8eadb] bg-[#f1f8f1] p-3 text-xs font-semibold text-[#477451]">{notice}</div>}
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#e9ede7] pt-5 text-[10px] text-[#a0aaa1]"><span>© WARUNG MIH · Ruang usaha digital</span><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Tersambung ke cloud</span></footer>
