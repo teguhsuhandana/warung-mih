@@ -101,12 +101,16 @@ export default function ReportsView({ session, storeId }: Props) {
  const metrics = useMemo(() => {
   const map = new Map<string, ProductMetric>();
   for (const p of products) map.set(p.id, { id:p.id, name:p.name, code:p.code || "—", category:p.category || "Lainnya", unit:p.unit || "pcs", stock:Number(p.stock)||0, active:p.is_active, qty:0, transactions:0, revenue:0, cogs:0, profit:0, returnQty:0, returnValue:0 });
-  const saleRatios = new Map(sales.map(s => [s.id, Number(s.subtotal) > 0 ? Number(s.total) / Number(s.subtotal) : 1]));\n  const transactionSets = new Map<string, Set<string>>();\n  for (const line of items) {
+  const saleRatios = new Map(sales.map(s => [s.id, Number(s.subtotal) > 0 ? Number(s.total) / Number(s.subtotal) : 1]));
+  const transactionSets = new Map<string, Set<string>>();
+  for (const line of items) {
    const key = line.product_id || "legacy:" + line.product_name;
    let m = map.get(key);
    if (!m) { m={id:key,name:line.product_name,code:line.product_code||"—",category:"Produk historis",unit:line.unit||"pcs",stock:0,active:false,qty:0,transactions:0,revenue:0,cogs:0,profit:0,returnQty:0,returnValue:0}; map.set(key,m); }
-   m.qty += Number(line.qty)||0; m.transactions += 1;
-   m.revenue += Number(line.line_total)||Number(line.qty)*Number(line.unit_price);
+   m.qty += Number(line.qty)||0;
+   if (!transactionSets.has(key)) transactionSets.set(key,new Set());
+   transactionSets.get(key)!.add(line.sale_id);
+   m.revenue += (Number(line.line_total)||Number(line.qty)*Number(line.unit_price)) * (saleRatios.get(line.sale_id) ?? 1);
    m.cogs += Number(line.qty)*Number(line.unit_cost);
   }
   for (const line of returnedLines) {
@@ -114,8 +118,9 @@ export default function ReportsView({ session, storeId }: Props) {
    let m=map.get(key);
    if (!m) { m={id:key,name:line.product_name,code:"—",category:"Produk historis",unit:"pcs",stock:0,active:false,qty:0,transactions:0,revenue:0,cogs:0,profit:0,returnQty:0,returnValue:0};map.set(key,m); }
    const qty=Number(line.qty)||0;
-   m.returnQty+=qty; m.returnValue+=qty*(Number(line.unit_price)||0);
-   m.revenue-=qty*(Number(line.unit_price)||0);
+   const ratio=line.sale_items?.sale_id ? (saleRatios.get(line.sale_items.sale_id) ?? 1) : 1;
+   m.returnQty+=qty; m.returnValue+=qty*(Number(line.unit_price)||0)*ratio;
+   m.revenue-=qty*(Number(line.unit_price)||0)*ratio;
    if(line.restocked) m.cogs-=qty*Number(line.sale_items?.unit_cost||0);
   }
   for (const m of map.values()) { m.transactions=transactionSets.get(m.id)?.size ?? 0; m.profit=m.revenue-m.cogs; }
