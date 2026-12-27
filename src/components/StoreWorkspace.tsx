@@ -6,6 +6,7 @@ import {
   SlidersHorizontal, Sparkles, Store, X
 } from "lucide-react";
 import { api, signOut, type SupabaseSession } from "../lib/supabase";
+import CashierView from "./CashierView";
 
 type Product = {
   id: string; code: string | null; name: string; unit: string; category: string;
@@ -24,7 +25,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [tab, setTab] = useState<"overview" | "products">("overview");
+  const [tab, setTab] = useState<"overview" | "products" | "cashier">("overview");
   const [showForm, setShowForm] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
 
@@ -78,9 +79,10 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
   }
   const nav = [
     { id: "overview" as const, label: "Ringkasan", icon: LayoutDashboard },
+    { id: "cashier" as const, label: "Kasir", icon: ShoppingCart },
     { id: "products" as const, label: "Produk & stok", icon: Package }
   ];
-  const go = (next: "overview" | "products") => { setTab(next); setMobileMenu(false); setError(""); setNotice(""); };
+  const go = (next: "overview" | "products" | "cashier") => { setTab(next); setMobileMenu(false); setError(""); setNotice(""); };
   const logout = () => signOut().finally(() => location.reload());
 
   return (
@@ -111,7 +113,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <button className="mih-icon-btn lg:hidden" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Buka menu">{mobileMenu ? <X size={19}/> : <Menu size={19}/>}</button>
-              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : "Produk & stok"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
+              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : tab === "products" ? "Produk & stok" : "Kasir"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="hidden items-center gap-2 rounded-full border border-[#e7eee8] bg-[#f8fbf8] px-3 py-2 text-[11px] font-bold text-[#53765f] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Data cloud aktif</div>
@@ -160,7 +162,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
                 <div className="mt-5 rounded-xl border border-[#edf0e9] bg-[#fafbf8] p-3 text-[10px] leading-5 text-[#8b978c]">Angka penjualan dan laba tidak ditampilkan sebagai data contoh.</div>
               </section>
             </div>
-          </> : <>
+          </> : tab === "products" ? <>
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><div className="text-[10px] font-extrabold tracking-[.18em] text-[#8a978d]">KATALOG & PERSEDIAAN</div><h1 className="mt-1 text-[27px] font-black tracking-[-.04em] text-[#26352b] sm:text-[32px]">Produk & stok</h1><p className="mt-1 text-xs text-[#929d93]">Kelola barang, harga, dan jumlah persediaan toko.</p></div><button onClick={() => { if(showForm) reset(); else { setForm(empty); setEditing(null); setShowForm(true); } }} className="inline-flex items-center gap-2 rounded-xl bg-[#234d35] px-4 py-3 text-xs font-extrabold text-white shadow-lg shadow-[#234d35]/10 transition hover:bg-[#173d28]"><Plus size={16}/>{showForm ? "Tutup formulir" : "Tambah produk"}</button></div>
             {showForm && role === "owner" && <form onSubmit={save} className="mih-panel mb-5 p-5 sm:p-6"><div className="mb-5 flex items-start justify-between gap-3"><div><div className="text-[10px] font-extrabold tracking-[.16em] text-[#8c998e]">{editing ? "EDIT KATALOG" : "PRODUK BARU"}</div><h2 className="mt-1 text-lg font-black text-[#2b392f]">{editing ? "Ubah detail produk" : "Tambahkan produk ke toko"}</h2><p className="mt-1 text-[11px] text-[#97a197]">Data akan langsung disimpan ke database cloud.</p></div><button type="button" onClick={reset} className="mih-icon-btn"><X size={17}/></button></div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -181,7 +183,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
               <div className="divide-y divide-[#eff2ed] md:hidden">{visible.map(p=><article key={p.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate text-[12px] font-extrabold text-[#39473c]">{p.name}</div><div className="mt-1 text-[10px] text-[#9aa49b]">{p.code || "Tanpa kode"} · {p.category}</div></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold ${p.is_active?"bg-[#eaf5ed] text-[#438255]":"bg-[#f0f1ef] text-[#879087]"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></div><div className="mt-3 grid grid-cols-3 gap-2"><div><div className="text-[9px] text-[#9aa49b]">Stok</div><div className="mt-1 text-[11px] font-extrabold text-[#465448]">{p.stock} {p.unit}</div></div><div><div className="text-[9px] text-[#9aa49b]">Modal</div><div className="mt-1 text-[10px] font-bold text-[#78857a]">{money(p.cost_price)}</div></div><div><div className="text-[9px] text-[#9aa49b]">Harga jual</div><div className="mt-1 text-[10px] font-extrabold text-[#465448]">{money(p.sell_price)}</div></div></div>{role==="owner"&&<div className="mt-3 flex gap-4 border-t border-[#f0f2ed] pt-3"><button onClick={()=>edit(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#477451]"><Pencil size={13}/>Ubah</button><button disabled={busy} onClick={()=>toggle(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#8c968d]"><Settings2 size={13}/>{p.is_active?"Nonaktifkan":"Aktifkan"}</button></div>}</article>)}</div>
               {visible.length===0&&<div className="px-5 py-16 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#f1f4ef] text-[#89978a]"><Package size={21}/></div><div className="mt-3 text-xs font-bold text-[#536157]">{search ? "Produk tidak ditemukan" : "Belum ada produk"}</div><p className="mt-1 text-[10px] text-[#9aa49b]">{search ? "Coba kata kunci yang berbeda." : "Tambahkan produk pertama ke katalog toko."}</p></div>}
             </section>
-          </>}
+          </> : <CashierView session={session} storeId={storeId} />}
           {error && <div className="mt-4 rounded-xl border border-[#f0d4d0] bg-[#fff4f2] p-3 text-xs font-medium text-[#a34f47]">{error}</div>}
           {notice && <div className="mt-4 rounded-xl border border-[#d8eadb] bg-[#f1f8f1] p-3 text-xs font-semibold text-[#477451]">{notice}</div>}
           <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#e9ede7] pt-5 text-[10px] text-[#a0aaa1]"><span>© WARUNG MIH · Ruang usaha digital</span><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Tersambung ke cloud</span></footer>
