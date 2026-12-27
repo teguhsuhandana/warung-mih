@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, TrendingUp, ReceiptText, Wallet, PackageSearch, RotateCcw, ShoppingBag } from "lucide-react";
 import { api, type SupabaseSession } from "../lib/supabase";
 
-type Sale = { id: string; total: number; sold_at: string };
+type Sale = { id: string; total: number; subtotal: number; sold_at: string };
 type Item = { sale_id: string; product_id: string | null; product_name: string; product_code: string | null; unit: string; qty: number; unit_price: number; unit_cost: number; line_total: number };
 type Product = { id: string; code: string | null; name: string; category: string; unit: string; stock: number; sell_price: number; cost_price: number; is_active: boolean };
 type Expense = { amount: number };
 type SaleReturn = { id: string; refund_amount: number; returned_at: string };
-type ReturnedLine = { product_id: string | null; product_name: string; qty: number; unit_price: number; restocked: boolean; sale_items: { unit_cost: number } | null };
+type ReturnedLine = { product_id: string | null; product_name: string; qty: number; unit_price: number; restocked: boolean; sale_items: { unit_cost: number; sale_id: string } | null };
 type Props = { session: SupabaseSession; storeId: string };
 type Period = "today" | "7days" | "month";
 type ProductFilter = "best_selling" | "most_profitable" | "rarely_sold" | "not_sold" | "returned";
@@ -68,14 +68,14 @@ export default function ReportsView({ session, storeId }: Props) {
   try {
    const r = range(period);
    const [s, e, ret, p] = await Promise.all([
-    fetchAll<Sale>("sales", "select=id,total,sold_at&store_id=eq." + storeId + "&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
+    fetchAll<Sale>("sales", "select=id,total,subtotal,sold_at&store_id=eq." + storeId + "&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
     fetchAll<Expense>("expenses", "select=amount&store_id=eq." + storeId + "&expense_at=gte." + r.start + "&expense_at=lt." + r.end, session.access_token),
     fetchAll<SaleReturn>("sale_returns", "select=id,refund_amount,returned_at&store_id=eq." + storeId + "&returned_at=gte." + r.start + "&returned_at=lt." + r.end, session.access_token),
     fetchAll<Product>("products", "select=id,code,name,category,unit,stock,sell_price,cost_price,is_active&store_id=eq." + storeId + "&order=name.asc", session.access_token)
    ]);
    const [lines, returnLines] = await Promise.all([
     fetchByIds<Item>("sale_items", "sale_id,product_id,product_name,product_code,unit,qty,unit_price,unit_cost,line_total", "sale_id", s.map(x => x.id), storeId, session.access_token),
-    fetchByIds<ReturnedLine>("sale_return_items", "product_id,product_name,qty,unit_price,restocked,sale_items(unit_cost)", "return_id", ret.map(x => x.id), storeId, session.access_token)
+    fetchByIds<ReturnedLine>("sale_return_items", "product_id,product_name,qty,unit_price,restocked,sale_items(unit_cost,sale_id)", "return_id", ret.map(x => x.id), storeId, session.access_token)
    ]);
    setSales(s); setExpenses(e); setReturns(ret); setItems(lines); setReturnedLines(returnLines); setProducts(p);
   } catch (e) {
@@ -101,7 +101,7 @@ export default function ReportsView({ session, storeId }: Props) {
  const metrics = useMemo(() => {
   const map = new Map<string, ProductMetric>();
   for (const p of products) map.set(p.id, { id:p.id, name:p.name, code:p.code || "—", category:p.category || "Lainnya", unit:p.unit || "pcs", stock:Number(p.stock)||0, active:p.is_active, qty:0, transactions:0, revenue:0, cogs:0, profit:0, returnQty:0, returnValue:0 });
-  for (const line of items) {
+  const saleRatios = new Map(sales.map(s => [s.id, Number(s.subtotal) > 0 ? Number(s.total) / Number(s.subtotal) : 1]));\n  const transactionSets = new Map<string, Set<string>>();\n  for (const line of items) {
    const key = line.product_id || "legacy:" + line.product_name;
    let m = map.get(key);
    if (!m) { m={id:key,name:line.product_name,code:line.product_code||"—",category:"Produk historis",unit:line.unit||"pcs",stock:0,active:false,qty:0,transactions:0,revenue:0,cogs:0,profit:0,returnQty:0,returnValue:0}; map.set(key,m); }
@@ -118,7 +118,7 @@ export default function ReportsView({ session, storeId }: Props) {
    m.revenue-=qty*(Number(line.unit_price)||0);
    if(line.restocked) m.cogs-=qty*Number(line.sale_items?.unit_cost||0);
   }
-  for (const m of map.values()) m.profit=m.revenue-m.cogs;
+  for (const m of map.values()) { m.transactions=transactionSets.get(m.id)?.size ?? 0; m.profit=m.revenue-m.cogs; }
   return [...map.values()];
  }, [products,items,returnedLines]);
 
