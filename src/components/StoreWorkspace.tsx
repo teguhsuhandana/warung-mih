@@ -1,24 +1,193 @@
-import {useCallback,useEffect,useMemo,useState,type FormEvent} from "react";
-import {api,signOut,type SupabaseSession} from "../lib/supabase";
-type Product={id:string;code:string|null;name:string;unit:string;category:string;sell_price:number;cost_price:number;stock:number;min_stock:number;is_active:boolean};
-type Props={session:SupabaseSession;storeId:string;storeName:string;role:string};
-const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
-const empty={code:"",name:"",unit:"pcs",category:"sembako",sell_price:"",cost_price:"",stock:"0",min_stock:"0"};
-export default function StoreWorkspace({session,storeId,storeName,role}:Props){
- const [products,setProducts]=useState<Product[]>([]),[form,setForm]=useState(empty),[editing,setEditing]=useState<string|null>(null),[search,setSearch]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[tab,setTab]=useState<"products"|"overview">("overview");
- const load=useCallback(async()=>{const rows=await api<Product[]>("products",{token:session.access_token,query:`select=id,code,name,unit,category,sell_price,cost_price,stock,min_stock,is_active&store_id=eq.${storeId}&order=name.asc`});setProducts(rows);},[session.access_token,storeId]);
- useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
- const visible=useMemo(()=>products.filter(p=>`${p.name} ${p.code??""} ${p.category}`.toLowerCase().includes(search.toLowerCase())),[products,search]);
- const active=products.filter(p=>p.is_active),low=active.filter(p=>p.stock<=p.min_stock);
- const reset=()=>{setForm(empty);setEditing(null);};
- async function save(e:FormEvent){e.preventDefault();setBusy(true);setError("");setNotice("");const payload={store_id:storeId,code:form.code.trim()||null,name:form.name.trim(),unit:form.unit.trim()||"pcs",category:form.category.trim()||"lainnya",sell_price:Number(form.sell_price),cost_price:Number(form.cost_price||0),stock:Number(form.stock||0),min_stock:Number(form.min_stock||0)};if(!payload.name||!Number.isFinite(payload.sell_price)||payload.sell_price<0||[payload.cost_price,payload.stock,payload.min_stock].some(n=>!Number.isFinite(n)||n<0)){setError("Periksa nama, harga, modal, dan stok. Nilai tidak boleh negatif.");setBusy(false);return;}try{if(editing)await api("products",{token:session.access_token,method:"PATCH",query:`id=eq.${editing}&store_id=eq.${storeId}`,body:payload,prefer:"return=minimal"});else await api("products",{token:session.access_token,method:"POST",body:payload,prefer:"return=minimal"});reset();await load();setNotice("Produk tersimpan di database cloud.");}catch(e){setError(e instanceof Error?e.message:"Produk gagal disimpan.");}finally{setBusy(false);}}
- function edit(p:Product){setEditing(p.id);setForm({code:p.code??"",name:p.name,unit:p.unit,category:p.category,sell_price:String(p.sell_price),cost_price:String(p.cost_price),stock:String(p.stock),min_stock:String(p.min_stock)});window.scrollTo({top:0,behavior:"smooth"});}
- async function toggle(p:Product){setBusy(true);setError("");try{await api("products",{token:session.access_token,method:"PATCH",query:`id=eq.${p.id}&store_id=eq.${storeId}`,body:{is_active:!p.is_active},prefer:"return=minimal"});await load();}catch(e){setError(e instanceof Error?e.message:"Status produk gagal diubah.");}finally{setBusy(false);}}
- const nav=[{id:"overview",label:"Ringkasan",symbol:"⌂"},{id:"products",label:"Produk & stok",symbol:"▦"}] as const;
- return <main className="min-h-screen bg-[#f5f7f4] text-slate-800"><aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-slate-200 bg-white px-5 py-6 lg:flex"><div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#17604f] text-xl text-white">✳</div><div><div className="font-black tracking-wide">WARUNG MIH</div><div className="text-[10px] font-semibold tracking-widest text-slate-400">TOKO & INVENTORI</div></div></div><div className="mt-10 text-[10px] font-bold tracking-[.18em] text-slate-400">MENU UTAMA</div><nav className="mt-3 space-y-1">{nav.map(n=><button key={n.id} onClick={()=>setTab(n.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${tab===n.id?"bg-[#eaf3ef] text-[#17604f]":"text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}><span className="text-lg">{n.symbol}</span>{n.label}</button>)}</nav><div className="mt-auto rounded-2xl bg-[#f4f7f4] p-4"><div className="text-xs font-bold text-slate-700">Akun aktif</div><div className="mt-1 truncate text-xs text-slate-500">{session.user.email}</div><div className="mt-3 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-800">{role==="owner"?"Owner":"Kasir"}</div><button onClick={()=>signOut().finally(()=>location.reload())} className="mt-4 block text-xs font-semibold text-slate-500 hover:text-rose-600">Keluar akun ↗</button></div></aside><div className="lg:pl-64"><header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 px-5 py-4 backdrop-blur md:px-8"><div className="mx-auto flex max-w-6xl items-center justify-between"><div><div className="text-xs font-medium text-slate-400">Ruang kerja / {tab==="overview"?"Ringkasan":"Produk & stok"}</div><h1 className="mt-1 text-xl font-black text-slate-900">{storeName}</h1></div><div className="flex items-center gap-3"><span className="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 sm:inline-flex">● Terhubung ke cloud</span><button onClick={()=>signOut().finally(()=>location.reload())} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 lg:hidden">Keluar</button></div></div></header><div className="mx-auto max-w-6xl p-5 md:p-8">
- {tab==="overview"?<><div className="mb-7 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-[#25806a]">DASHBOARD TOKO</p><h2 className="mt-1 text-3xl font-black tracking-tight text-slate-900">Selamat datang 👋</h2><p className="mt-2 text-sm text-slate-500">Pantau kondisi katalog dan persediaan toko Anda.</p></div><button onClick={()=>setTab("products")} className="rounded-xl bg-[#17604f] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#104b3d]">＋ Tambah produk</button></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[{label:"Total produk",value:products.length,sub:"Seluruh katalog",icon:"▦"},{label:"Produk aktif",value:active.length,sub:"Siap dikelola",icon:"✓"},{label:"Perlu restok",value:low.length,sub:"Stok di bawah batas minimum",icon:"!"}].map((c,i)=><div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-500">{c.label}</span><span className={`grid h-10 w-10 place-items-center rounded-xl text-lg ${i===2?"bg-amber-50 text-amber-600":"bg-emerald-50 text-[#17604f]"}`}>{c.icon}</span></div><div className="mt-5 text-4xl font-black tracking-tight text-slate-900">{c.value}</div><div className="mt-1 text-xs text-slate-400">{c.sub}</div></div>)}</div><section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-extrabold text-slate-900">Perlu perhatian</h3><p className="mt-1 text-xs text-slate-500">Produk aktif yang stoknya mencapai batas minimum.</p></div><button onClick={()=>setTab("products")} className="text-sm font-bold text-[#17604f] hover:underline">Lihat semua produk →</button></div>{low.length?<div className="mt-4 divide-y divide-slate-100">{low.slice(0,5).map(p=><div key={p.id} className="flex items-center justify-between py-3"><div className="font-semibold text-slate-800">{p.name}<div className="text-xs font-normal text-slate-400">{p.code||"Tanpa kode"}</div></div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">{p.stock} {p.unit}</span></div>)}</div>:<p className="mt-5 rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">Belum ada produk yang perlu direstok.</p>}</section><div className="mt-6 rounded-2xl border border-[#d9e9e1] bg-[#edf5f0] p-5"><div className="font-bold text-[#174f43]">Tahap pengembangan</div><p className="mt-1 text-sm leading-6 text-[#537568]">Katalog produk dan pengelolaan dasar sudah terhubung ke database cloud. Modul transaksi kasir, pembelian, mutasi stok, dan laporan keuangan belum diaktifkan.</p></div></>:<>
- <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-[#25806a]">INVENTORI</p><h2 className="mt-1 text-3xl font-black tracking-tight text-slate-900">Produk & stok</h2><p className="mt-2 text-sm text-slate-500">Kelola katalog barang dan informasi harga.</p></div><div className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-slate-500 shadow-sm ring-1 ring-slate-200">{products.length} produk tersimpan</div></div>
- {role==="owner"&&<form onSubmit={save} className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="mb-5 flex items-center justify-between"><div><h3 className="font-extrabold text-slate-900">{editing?"Ubah produk":"Tambah produk baru"}</h3><p className="mt-1 text-xs text-slate-500">Lengkapi detail barang di bawah ini.</p></div>{editing&&<button type="button" onClick={reset} className="text-sm font-semibold text-slate-500 hover:text-slate-900">Batal edit</button>}</div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{([["Nama produk","name","text"],["Kode / barcode","code","text"],["Kategori","category","text"],["Satuan","unit","text"],["Harga jual (Rp)","sell_price","number"],["Harga modal (Rp)","cost_price","number"],["Stok awal / saat ini","stock","number"],["Batas stok minimum","min_stock","number"]] as const).map(([label,key,type])=><label key={key} className="text-xs font-semibold text-slate-600">{label}<input required={key==="name"||key==="sell_price"} min={type==="number"?0:undefined} step={type==="number"?"any":undefined} type={type} value={form[key]} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))} className="field mt-2"/></label>)}</div><button disabled={busy} className="mt-5 rounded-xl bg-[#17604f] px-5 py-3 text-sm font-bold text-white hover:bg-[#104b3d] disabled:opacity-50">{busy?"Menyimpan…":editing?"Simpan perubahan":"Simpan produk"}</button></form>}
- <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5"><div><h3 className="font-extrabold text-slate-900">Daftar produk</h3><p className="mt-1 text-xs text-slate-500">Data tersimpan di Supabase.</p></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama / kode produk…" className="field w-full sm:max-w-xs"/></div><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-400"><tr><th className="px-5 py-4">Produk</th><th>Kategori</th><th>Stok</th><th>Modal</th><th>Harga jual</th><th>Status</th>{role==="owner"&&<th>Aksi</th>}</tr></thead><tbody>{visible.map(p=><tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/70"><td className="px-5 py-4"><b className="text-slate-800">{p.name}</b><div className="mt-1 text-xs text-slate-400">{p.code||"Tanpa kode"} · {p.unit}</div></td><td className="text-slate-500">{p.category}</td><td><span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${p.stock<=p.min_stock?"bg-amber-50 text-amber-700":"bg-slate-100 text-slate-700"}`}>{p.stock}</span></td><td className="text-slate-500">{money(p.cost_price)}</td><td className="font-bold text-slate-800">{money(p.sell_price)}</td><td><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${p.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></td>{role==="owner"&&<td><div className="flex gap-3"><button onClick={()=>edit(p)} className="font-semibold text-[#17604f] hover:underline">Ubah</button><button disabled={busy} onClick={()=>toggle(p)} className="font-semibold text-slate-500 hover:text-rose-600">{p.is_active?"Nonaktifkan":"Aktifkan"}</button></div></td>}</tr>)}</tbody></table>{visible.length===0&&<p className="py-14 text-center text-sm text-slate-400">Belum ada produk. Tambahkan produk pertama Anda.</p>}</div></section></>}
- {error&&<p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{notice&&<p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}<p className="mt-7 text-center text-xs text-slate-400">WARUNG MIH · Data produk tersimpan di database cloud</p></div></div><nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-slate-200 bg-white p-2 lg:hidden">{nav.map(n=><button key={n.id} onClick={()=>setTab(n.id)} className={`rounded-xl py-2 text-xs font-bold ${tab===n.id?"bg-[#eaf3ef] text-[#17604f]":"text-slate-400"}`}><span className="mr-2 text-base">{n.symbol}</span>{n.label}</button>)}</nav></main>;
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Activity, AlertTriangle, ArrowDownToLine, ArrowRight, ArrowUpRight, Boxes,
+  Check, ChevronDown, CircleDollarSign, Clock3, LayoutDashboard, LogOut,
+  Menu, Package, PackagePlus, Pencil, Plus, Search, Settings2, ShoppingBag,
+  SlidersHorizontal, Sparkles, Store, X
+} from "lucide-react";
+import { api, signOut, type SupabaseSession } from "../lib/supabase";
+
+type Product = {
+  id: string; code: string | null; name: string; unit: string; category: string;
+  sell_price: number; cost_price: number; stock: number; min_stock: number; is_active: boolean;
+};
+type Props = { session: SupabaseSession; storeId: string; storeName: string; role: string };
+const money = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n || 0);
+const empty = { code: "", name: "", unit: "pcs", category: "sembako", sell_price: "", cost_price: "", stock: "0", min_stock: "0" };
+const categories = ["sembako", "Minuman", "Makanan", "Perawatan", "Rumah tangga", "Lainnya"];
+
+export default function StoreWorkspace({ session, storeId, storeName, role }: Props) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [form, setForm] = useState(empty);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [tab, setTab] = useState<"overview" | "products">("overview");
+  const [showForm, setShowForm] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  const load = useCallback(async () => {
+    const rows = await api<Product[]>("products", {
+      token: session.access_token,
+      query: `select=id,code,name,unit,category,sell_price,cost_price,stock,min_stock,is_active&store_id=eq.${storeId}&order=name.asc`
+    });
+    setProducts(rows);
+  }, [session.access_token, storeId]);
+
+  useEffect(() => { load().catch(e => setError(e.message)); }, [load]);
+
+  const visible = useMemo(() => products.filter(p =>
+    `${p.name} ${p.code ?? ""} ${p.category}`.toLowerCase().includes(search.toLowerCase())
+  ), [products, search]);
+  const active = products.filter(p => p.is_active);
+  const low = active.filter(p => p.stock <= p.min_stock);
+  const stockValue = active.reduce((sum, p) => sum + Number(p.cost_price || 0) * Number(p.stock || 0), 0);
+
+  const reset = () => { setForm(empty); setEditing(null); setShowForm(false); };
+  async function save(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const payload = {
+      store_id: storeId, code: form.code.trim() || null, name: form.name.trim(),
+      unit: form.unit.trim() || "pcs", category: form.category.trim() || "lainnya",
+      sell_price: Number(form.sell_price), cost_price: Number(form.cost_price || 0),
+      stock: Number(form.stock || 0), min_stock: Number(form.min_stock || 0)
+    };
+    if (!payload.name || !Number.isFinite(payload.sell_price) || payload.sell_price < 0 ||
+      [payload.cost_price, payload.stock, payload.min_stock].some(n => !Number.isFinite(n) || n < 0)) {
+      setError("Periksa nama, harga, modal, dan stok. Nilai tidak boleh negatif."); setBusy(false); return;
+    }
+    try {
+      if (editing) await api("products", { token: session.access_token, method: "PATCH", query: `id=eq.${editing}&store_id=eq.${storeId}`, body: payload, prefer: "return=minimal" });
+      else await api("products", { token: session.access_token, method: "POST", body: payload, prefer: "return=minimal" });
+      reset(); await load(); setNotice("Produk berhasil disimpan ke database cloud.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Produk gagal disimpan."); }
+    finally { setBusy(false); }
+  }
+  function edit(p: Product) {
+    setEditing(p.id);
+    setForm({ code: p.code ?? "", name: p.name, unit: p.unit, category: p.category, sell_price: String(p.sell_price), cost_price: String(p.cost_price), stock: String(p.stock), min_stock: String(p.min_stock) });
+    setShowForm(true); setTab("products"); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  async function toggle(p: Product) {
+    setBusy(true); setError("");
+    try { await api("products", { token: session.access_token, method: "PATCH", query: `id=eq.${p.id}&store_id=eq.${storeId}`, body: { is_active: !p.is_active }, prefer: "return=minimal" }); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Status produk gagal diubah."); }
+    finally { setBusy(false); }
+  }
+  const nav = [
+    { id: "overview" as const, label: "Ringkasan", icon: LayoutDashboard },
+    { id: "products" as const, label: "Produk & stok", icon: Package }
+  ];
+  const go = (next: "overview" | "products") => { setTab(next); setMobileMenu(false); setError(""); setNotice(""); };
+  const logout = () => signOut().finally(() => location.reload());
+
+  return (
+    <div className="mih-app min-h-screen bg-[#f7f8f5] text-[#202923]">
+      <aside className="mih-sidebar fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col px-5 py-6 lg:flex">
+        <div className="flex items-center gap-3 px-2">
+          <div className="mih-brand-mark"><ShoppingBag size={22} strokeWidth={2.3} /></div>
+          <div><div className="text-[17px] font-black tracking-[-.04em] text-white">WARUNG MIH</div><div className="mt-0.5 text-[9px] font-bold tracking-[.2em] text-white/45">STORE MANAGEMENT</div></div>
+        </div>
+        <div className="mt-12 px-3 text-[10px] font-extrabold tracking-[.18em] text-white/35">WORKSPACE</div>
+        <nav className="mt-3 space-y-1.5">
+          {nav.map(n => {
+            const Icon = n.icon; const selected = tab === n.id;
+            return <button key={n.id} onClick={() => go(n.id)} className={`mih-side-link ${selected ? "mih-side-link-active" : ""}`}><Icon size={18} />{n.label}{selected && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#f4c96b]" />}</button>;
+          })}
+        </nav>
+        <div className="mt-auto rounded-[20px] border border-white/10 bg-white/[.06] p-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-white/85"><span className="h-2 w-2 rounded-full bg-[#77d6a1]" />Cloud tersambung</div>
+          <div className="mt-3 truncate text-xs text-white/55">{session.user.email}</div>
+          <div className="mt-3 inline-flex rounded-full bg-[#f4c96b]/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#f4c96b]">{role === "owner" ? "Owner" : "Kasir"}</div>
+          <button onClick={logout} className="mt-5 flex items-center gap-2 text-xs font-semibold text-white/45 transition hover:text-white"><LogOut size={14} />Keluar akun</button>
+        </div>
+        <div className="px-2 pt-5 text-[10px] text-white/25">WARUNG MIH · v0.1</div>
+      </aside>
+
+      <div className="lg:pl-[264px]">
+        <header className="mih-topbar sticky top-0 z-20 border-b border-[#e9ede7] bg-white/90 px-4 py-3.5 backdrop-blur-xl sm:px-7 lg:px-10">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <button className="mih-icon-btn lg:hidden" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Buka menu">{mobileMenu ? <X size={19}/> : <Menu size={19}/>}</button>
+              <div className="min-w-0"><div className="hidden text-[11px] font-semibold text-[#89948b] sm:block">Workspace <span className="mx-1.5 text-[#c5ccc5]">/</span> {tab === "overview" ? "Ringkasan" : "Produk & stok"}</div><div className="truncate text-[15px] font-extrabold tracking-tight text-[#26332b] sm:mt-1">{storeName}</div></div>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="hidden items-center gap-2 rounded-full border border-[#e7eee8] bg-[#f8fbf8] px-3 py-2 text-[11px] font-bold text-[#53765f] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Data cloud aktif</div>
+              <div className="grid h-9 w-9 place-items-center rounded-full bg-[#e8efe8] text-xs font-black text-[#315a42]">{(session.user.email ?? "U").slice(0,1).toUpperCase()}</div>
+            </div>
+          </div>
+          {mobileMenu && <div className="absolute left-0 right-0 top-full border-b border-[#e9ede7] bg-white p-3 shadow-lg lg:hidden">{nav.map(n => { const Icon=n.icon; return <button key={n.id} onClick={() => go(n.id)} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-[#435348] hover:bg-[#f2f6f1]"><Icon size={18}/>{n.label}</button>; })}<button onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-[#a34f47]"><LogOut size={18}/>Keluar akun</button></div>}
+        </header>
+
+        <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-6 sm:px-7 sm:pt-8 lg:px-10 lg:pb-12">
+          {tab === "overview" ? <>
+            <section className="mih-welcome relative overflow-hidden rounded-[26px] px-6 py-7 text-white sm:px-9 sm:py-9">
+              <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border-[42px] border-white/[.055]"/>
+              <div className="pointer-events-none absolute -bottom-36 right-[18%] h-64 w-64 rounded-full bg-[#d5a94c]/10 blur-2xl"/>
+              <div className="relative z-10 max-w-2xl">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.08] px-3 py-1.5 text-[10px] font-extrabold tracking-[.14em] text-[#f6d88f]"><Sparkles size={13}/>TOKO LEBIH TERATUR, SETIAP HARI</div>
+                <h1 className="mt-5 text-[29px] font-black leading-[1.12] tracking-[-.045em] sm:text-[38px]">Selamat datang di<br className="hidden sm:block"/> ruang usaha Anda.</h1>
+                <p className="mt-3 max-w-lg text-[13px] leading-6 text-white/65 sm:text-sm">Pantau katalog dan persediaan {storeName}. Semua perubahan produk tersimpan dan tersinkron melalui database cloud.</p>
+                <button onClick={() => { go("products"); setShowForm(true); reset(); }} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#f4c96b] px-4 py-3 text-xs font-extrabold text-[#29382c] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-[#ffda82]"><Plus size={16}/>Tambah produk <ArrowUpRight size={15}/></button>
+              </div>
+              <div className="absolute bottom-0 right-7 hidden h-[88%] w-[260px] items-end justify-center opacity-90 md:flex">
+                <div className="relative mb-[-18px] grid h-48 w-48 place-items-center rounded-t-[100px] border border-white/10 bg-white/[.07]"><div className="grid h-28 w-28 place-items-center rounded-[30px] bg-[#f4c96b] text-[#234432] shadow-2xl shadow-black/20"><Store size={54} strokeWidth={1.5}/></div><div className="absolute bottom-8 left-[-25px] rounded-xl border border-white/15 bg-[#fff]/10 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur">Kelola toko</div><div className="absolute right-[-18px] top-10 rounded-xl border border-white/15 bg-[#fff]/10 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur">Lebih praktis ✦</div></div>
+              </div>
+            </section>
+
+            <div className="mt-8 flex flex-wrap items-end justify-between gap-3"><div><div className="text-[10px] font-extrabold tracking-[.18em] text-[#8a978d]">GAMBARAN TOKO</div><h2 className="mt-1 text-xl font-black tracking-tight text-[#27342b]">Ringkasan inventori</h2></div><div className="text-[11px] font-medium text-[#9aa39b]">Diperbarui dari database cloud</div></div>
+            <section className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mih-stat-card"><div className="flex items-center justify-between"><span className="text-[11px] font-bold text-[#7d8b80]">Total produk</span><span className="mih-stat-icon bg-[#eaf1eb] text-[#477451]"><Boxes size={18}/></span></div><div className="mt-4 text-[32px] font-black tracking-[-.05em] text-[#26352b]">{products.length}</div><div className="mt-1 text-[11px] text-[#9aa49b]">Item dalam katalog</div></div>
+              <div className="mih-stat-card"><div className="flex items-center justify-between"><span className="text-[11px] font-bold text-[#7d8b80]">Produk aktif</span><span className="mih-stat-icon bg-[#e8f5ed] text-[#2e9660]"><Check size={18}/></span></div><div className="mt-4 text-[32px] font-black tracking-[-.05em] text-[#26352b]">{active.length}</div><div className="mt-1 text-[11px] text-[#9aa49b]">Siap dijual setelah POS aktif</div></div>
+              <div className="mih-stat-card"><div className="flex items-center justify-between"><span className="text-[11px] font-bold text-[#7d8b80]">Perlu restok</span><span className="mih-stat-icon bg-[#fff3df] text-[#bd8328]"><AlertTriangle size={18}/></span></div><div className="mt-4 text-[32px] font-black tracking-[-.05em] text-[#26352b]">{low.length}</div><div className="mt-1 text-[11px] text-[#9aa49b]">Stok mencapai batas minimum</div></div>
+              <div className="mih-stat-card"><div className="flex items-center justify-between"><span className="text-[11px] font-bold text-[#7d8b80]">Nilai modal stok</span><span className="mih-stat-icon bg-[#edf0fa] text-[#6979b4]"><CircleDollarSign size={18}/></span></div><div className="mt-4 text-[22px] font-black tracking-[-.04em] text-[#26352b]">{money(stockValue)}</div><div className="mt-1 text-[11px] text-[#9aa49b]">Estimasi dari harga modal × stok</div></div>
+            </section>
+
+            <div className="mt-5 grid gap-4 xl:grid-cols-[1.45fr_.85fr]">
+              <section className="mih-panel p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-[15px] font-extrabold text-[#2d3a31]">Perlu perhatian</h3><p className="mt-1 text-[11px] text-[#97a197]">Produk aktif yang sudah mencapai batas stok minimum.</p></div><button onClick={() => go("products")} className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#477451] hover:text-[#244f32]">Semua produk <ArrowRight size={14}/></button></div>
+                {low.length ? <div className="mt-5 divide-y divide-[#eff2ed]">{low.slice(0,5).map(p => <div key={p.id} className="flex items-center justify-between gap-3 py-3"><div className="flex min-w-0 items-center gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f3f5ef] text-[#788778]"><Package size={18}/></div><div className="min-w-0"><div className="truncate text-[12px] font-bold text-[#39473c]">{p.name}</div><div className="mt-1 text-[10px] text-[#9aa49b]">{p.code || "Tanpa kode"} · Min. {p.min_stock} {p.unit}</div></div></div><span className="shrink-0 rounded-lg bg-[#fff4e2] px-2.5 py-1.5 text-[10px] font-extrabold text-[#b17a24]">{p.stock} {p.unit}</span></div>)}</div> : <div className="mt-5 rounded-2xl bg-[#f7f9f5] px-4 py-8 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#eaf3eb] text-[#54845c]"><Check size={20}/></div><div className="mt-3 text-xs font-bold text-[#536357]">Tidak ada stok kritis</div><p className="mt-1 text-[11px] text-[#9aa49b]">Produk dengan stok minimum akan muncul di sini.</p></div>}
+              </section>
+              <section className="mih-panel p-5 sm:p-6">
+                <div className="flex items-center gap-2"><div className="mih-stat-icon bg-[#f5f0e4] text-[#a17d38]"><Activity size={17}/></div><h3 className="text-[15px] font-extrabold text-[#2d3a31]">Status operasional</h3></div>
+                <div className="mt-5 space-y-4">
+                  <div className="flex items-start gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-[#37a66a]"/><div><div className="text-[11px] font-bold text-[#435146]">Database cloud terhubung</div><div className="mt-1 text-[10px] leading-5 text-[#98a198]">Katalog produk tersimpan di Supabase.</div></div></div>
+                  <div className="flex items-start gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-[#d9a348]"/><div><div className="text-[11px] font-bold text-[#435146]">Kasir belum diaktifkan</div><div className="mt-1 text-[10px] leading-5 text-[#98a198]">Checkout, pembayaran, dan struk masih dalam pengerjaan.</div></div></div>
+                  <div className="flex items-start gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-[#d9a348]"/><div><div className="text-[11px] font-bold text-[#435146]">Laporan belum tersedia</div><div className="mt-1 text-[10px] leading-5 text-[#98a198]">Omzet dan laba belum ditampilkan sebelum transaksi nyata tersedia.</div></div></div>
+                </div>
+                <div className="mt-5 rounded-xl border border-[#edf0e9] bg-[#fafbf8] p-3 text-[10px] leading-5 text-[#8b978c]">Angka penjualan dan laba tidak ditampilkan sebagai data contoh.</div>
+              </section>
+            </div>
+          </> : <>
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><div className="text-[10px] font-extrabold tracking-[.18em] text-[#8a978d]">KATALOG & PERSEDIAAN</div><h1 className="mt-1 text-[27px] font-black tracking-[-.04em] text-[#26352b] sm:text-[32px]">Produk & stok</h1><p className="mt-1 text-xs text-[#929d93]">Kelola barang, harga, dan jumlah persediaan toko.</p></div><button onClick={() => { if(showForm) reset(); else { setForm(empty); setEditing(null); setShowForm(true); } }} className="inline-flex items-center gap-2 rounded-xl bg-[#234d35] px-4 py-3 text-xs font-extrabold text-white shadow-lg shadow-[#234d35]/10 transition hover:bg-[#173d28]"><Plus size={16}/>{showForm ? "Tutup formulir" : "Tambah produk"}</button></div>
+            {showForm && role === "owner" && <form onSubmit={save} className="mih-panel mb-5 p-5 sm:p-6"><div className="mb-5 flex items-start justify-between gap-3"><div><div className="text-[10px] font-extrabold tracking-[.16em] text-[#8c998e]">{editing ? "EDIT KATALOG" : "PRODUK BARU"}</div><h2 className="mt-1 text-lg font-black text-[#2b392f]">{editing ? "Ubah detail produk" : "Tambahkan produk ke toko"}</h2><p className="mt-1 text-[11px] text-[#97a197]">Data akan langsung disimpan ke database cloud.</p></div><button type="button" onClick={reset} className="mih-icon-btn"><X size={17}/></button></div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <label className="mih-label sm:col-span-2">Nama produk<input required value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Contoh: Beras Ramos 5 kg" className="field mt-2"/></label>
+                <label className="mih-label">Kode / barcode<input value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))} placeholder="Scan atau ketik kode" className="field mt-2"/></label>
+                <label className="mih-label">Kategori<select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} className="field mt-2">{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+                <label className="mih-label">Harga jual (Rp)<input required min="0" type="number" value={form.sell_price} onChange={e=>setForm(f=>({...f,sell_price:e.target.value}))} placeholder="0" className="field mt-2"/></label>
+                <label className="mih-label">Harga modal (Rp)<input min="0" type="number" value={form.cost_price} onChange={e=>setForm(f=>({...f,cost_price:e.target.value}))} placeholder="0" className="field mt-2"/></label>
+                <label className="mih-label">Stok saat ini<input min="0" type="number" value={form.stock} onChange={e=>setForm(f=>({...f,stock:e.target.value}))} className="field mt-2"/></label>
+                <label className="mih-label">Satuan<input value={form.unit} onChange={e=>setForm(f=>({...f,unit:e.target.value}))} placeholder="pcs, kg, liter" className="field mt-2"/></label>
+                <label className="mih-label">Batas stok minimum<input min="0" type="number" value={form.min_stock} onChange={e=>setForm(f=>({...f,min_stock:e.target.value}))} className="field mt-2"/></label>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2"><button disabled={busy} className="rounded-xl bg-[#234d35] px-5 py-3 text-xs font-extrabold text-white transition hover:bg-[#173d28] disabled:opacity-50">{busy ? "Menyimpan…" : editing ? "Simpan perubahan" : "Simpan produk"}</button><button type="button" onClick={reset} className="rounded-xl border border-[#e4e9e2] px-5 py-3 text-xs font-bold text-[#657267] hover:bg-[#f7f9f5]">Batal</button></div>
+            </form>}
+            <section className="mih-panel overflow-hidden">
+              <div className="flex flex-col gap-3 border-b border-[#eff2ed] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-sm font-extrabold text-[#2d3a31]">Daftar produk</h2><p className="mt-1 text-[10px] text-[#9aa49b]">{products.length} produk tersimpan di database</p></div><div className="relative w-full sm:max-w-[300px]"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ba69c]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama, kode, kategori..." className="field pl-9"/></div></div>
+              <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[760px] text-left"><thead className="bg-[#fafbf8] text-[9px] font-extrabold uppercase tracking-[.14em] text-[#9aa49b]"><tr><th className="px-5 py-4">Nama produk</th><th className="py-4">Kategori</th><th className="py-4">Stok</th><th className="py-4">Harga modal</th><th className="py-4">Harga jual</th><th className="py-4">Status</th>{role==="owner"&&<th className="px-5 py-4">Aksi</th>}</tr></thead><tbody>{visible.map(p=><tr key={p.id} className="border-t border-[#f0f2ed] transition hover:bg-[#fbfcf9]"><td className="px-5 py-4"><div className="font-bold text-[12px] text-[#3b493e]">{p.name}</div><div className="mt-1 text-[10px] text-[#a0aaa1]">{p.code || "Tanpa kode"} · {p.unit}</div></td><td className="text-[11px] text-[#78857a]">{p.category}</td><td><span className={`rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold ${p.stock<=p.min_stock?"bg-[#fff3df] text-[#b17a24]":"bg-[#f0f4ef] text-[#5d705f]"}`}>{p.stock} {p.unit}</span></td><td className="text-[11px] text-[#78857a]">{money(p.cost_price)}</td><td className="text-[11px] font-extrabold text-[#3d4b40]">{money(p.sell_price)}</td><td><span className={`rounded-full px-2.5 py-1 text-[9px] font-extrabold ${p.is_active?"bg-[#eaf5ed] text-[#438255]":"bg-[#f0f1ef] text-[#879087]"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></td>{role==="owner"&&<td className="px-5"><div className="flex items-center gap-3"><button onClick={()=>edit(p)} className="text-[#477451] hover:text-[#244f32]" title="Ubah"><Pencil size={15}/></button><button disabled={busy} onClick={()=>toggle(p)} className="text-[#9aa49b] hover:text-[#b14f45]" title={p.is_active?"Nonaktifkan":"Aktifkan"}><Settings2 size={16}/></button></div></td>}</tr>)}</tbody></table></div>
+              <div className="divide-y divide-[#eff2ed] md:hidden">{visible.map(p=><article key={p.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate text-[12px] font-extrabold text-[#39473c]">{p.name}</div><div className="mt-1 text-[10px] text-[#9aa49b]">{p.code || "Tanpa kode"} · {p.category}</div></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold ${p.is_active?"bg-[#eaf5ed] text-[#438255]":"bg-[#f0f1ef] text-[#879087]"}`}>{p.is_active?"Aktif":"Nonaktif"}</span></div><div className="mt-3 grid grid-cols-3 gap-2"><div><div className="text-[9px] text-[#9aa49b]">Stok</div><div className="mt-1 text-[11px] font-extrabold text-[#465448]">{p.stock} {p.unit}</div></div><div><div className="text-[9px] text-[#9aa49b]">Modal</div><div className="mt-1 text-[10px] font-bold text-[#78857a]">{money(p.cost_price)}</div></div><div><div className="text-[9px] text-[#9aa49b]">Harga jual</div><div className="mt-1 text-[10px] font-extrabold text-[#465448]">{money(p.sell_price)}</div></div></div>{role==="owner"&&<div className="mt-3 flex gap-4 border-t border-[#f0f2ed] pt-3"><button onClick={()=>edit(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#477451]"><Pencil size={13}/>Ubah</button><button disabled={busy} onClick={()=>toggle(p)} className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#8c968d]"><Settings2 size={13}/>{p.is_active?"Nonaktifkan":"Aktifkan"}</button></div>}</article>)}</div>
+              {visible.length===0&&<div className="px-5 py-16 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#f1f4ef] text-[#89978a]"><Package size={21}/></div><div className="mt-3 text-xs font-bold text-[#536157]">{search ? "Produk tidak ditemukan" : "Belum ada produk"}</div><p className="mt-1 text-[10px] text-[#9aa49b]">{search ? "Coba kata kunci yang berbeda." : "Tambahkan produk pertama ke katalog toko."}</p></div>}
+            </section>
+          </>}
+          {error && <div className="mt-4 rounded-xl border border-[#f0d4d0] bg-[#fff4f2] p-3 text-xs font-medium text-[#a34f47]">{error}</div>}
+          {notice && <div className="mt-4 rounded-xl border border-[#d8eadb] bg-[#f1f8f1] p-3 text-xs font-semibold text-[#477451]">{notice}</div>}
+          <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#e9ede7] pt-5 text-[10px] text-[#a0aaa1]"><span>© WARUNG MIH · Ruang usaha digital</span><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#35a66b]"/>Tersambung ke cloud</span></footer>
+        </main>
+      </div>
+      <nav className="mih-mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-[#e8ece6] bg-white/95 p-2 backdrop-blur-xl lg:hidden">{nav.map(n=>{const Icon=n.icon;return <button key={n.id} onClick={()=>go(n.id)} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[9px] font-extrabold ${tab===n.id?"text-[#315d3d]":"text-[#9aa49b]"}`}><Icon size={19}/>{n.label}</button>;})}</nav>
+    </div>
+  );
 }
