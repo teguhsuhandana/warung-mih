@@ -7,7 +7,10 @@ type Customer={id:string;name:string;phone:string|null};
 type CartLine={product:Product;qty:number};
 type Props={session:SupabaseSession;storeId:string};
 type CheckoutResult={sale_id:string;receipt_no:string;subtotal:number;discount:number;total:number;paid_amount:number;change_amount:number};
-const idr=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);\nconst fractionalUnits=new Set(["kg","gram","ons","liter","ml","mili liter","meter","cm"]);\nconst qtyStep=(unit:string)=>fractionalUnits.has((unit||"").toLowerCase())?0.25:1;\nconst qtyText=(n:number)=>new Intl.NumberFormat("id-ID",{maximumFractionDigits:3}).format(n);
+const idr=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
+const fractionalUnits=new Set(["kg","gram","ons","liter","ml","mili liter","meter","cm"]);
+const qtyStep=(unit:string)=>fractionalUnits.has((unit||"").toLowerCase())?0.25:1;
+const qtyText=(n:number)=>new Intl.NumberFormat("id-ID",{maximumFractionDigits:3}).format(n);
 export default function CashierView({session,storeId}:Props){
  const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]);
  const [cart,setCart]=useState<CartLine[]>([]),[query,setQuery]=useState(""),[category,setCategory]=useState("Semua");
