@@ -36,7 +36,7 @@ button:disabled { cursor: not-allowed; }
 .field::placeholder { color: #a8b1a8; }
 .field:focus { border-color: #62896a; box-shadow: 0 0 0 3px rgb(77 125 83 / 11%); }
 .mih-app { min-height: 100dvh; }
-.mih-sidebar { background: linear-gradient(165deg, #203f2d 0%, #183626 55%, #142d20 100%); }
+.mih-sidebar { background: linear-gradient(165deg, #203f2d 0%, #183626 55%, #142d20 100%); scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 22%) transparent; }
 .mih-brand-mark {
   display: grid; width: 42px; height: 42px; place-items: center;
   border-radius: 14px; background: #f4c96b; color: #234432;
