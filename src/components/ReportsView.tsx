@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, TrendingUp, ReceiptText, Wallet, PackageSearch, RotateCcw, ShoppingBag } from "lucide-react";
 import { api, type SupabaseSession } from "../lib/supabase";
 
-type Sale = { id: string; total: number; subtotal: number; sold_at: string };
+type Sale = { id: string; receipt_no:string; total: number; subtotal: number; discount:number; paid_amount:number; payment_method:string; status:string; sold_at: string; customers:{name:string}|null };
 type Item = { sale_id: string; product_id: string | null; product_name: string; product_code: string | null; unit: string; qty: number; unit_price: number; unit_cost: number; line_total: number };
 type Product = { id: string; code: string | null; name: string; category: string; unit: string; stock: number; sell_price: number; cost_price: number; is_active: boolean };
-type Expense = { amount: number };
+type Expense = { id:string; label:string; category:string; amount: number; expense_at:string; notes:string|null };
+type LedgerLine={id:string;product_name:string;qty:number;unit:string;unit_price:number;unit_cost:number;line_total:number};
 type SaleReturn = { id: string; refund_amount: number; returned_at: string };
 type ReturnedLine = { product_id: string | null; product_name: string; qty: number; unit_price: number; restocked: boolean; sale_items: { unit_cost: number; sale_id: string; sales: { total: number; subtotal: number } | null } | null };
 type Props = { session: SupabaseSession; storeId: string };
@@ -62,6 +63,7 @@ export default function ReportsView({ session, storeId }: Props) {
  const [expenses, setExpenses] = useState<Expense[]>([]);
  const [returns, setReturns] = useState<SaleReturn[]>([]);
  const [returnedLines, setReturnedLines] = useState<ReturnedLine[]>([]);
+ const [selectedSale,setSelectedSale]=useState<Sale|null>(null),[selectedLines,setSelectedLines]=useState<LedgerLine[]>([]),[detailError,setDetailError]=useState("");
  const [busy, setBusy] = useState(false), [error, setError] = useState("");
 
  const load = useCallback(async () => {
@@ -69,8 +71,8 @@ export default function ReportsView({ session, storeId }: Props) {
   try {
    const r = range(period);
    const [s, e, ret, p] = await Promise.all([
-    fetchAll<Sale>("sales", "select=id,total,subtotal,sold_at&store_id=eq." + storeId + "&is_test_data=eq.false&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
-    fetchAll<Expense>("expenses", "select=amount&store_id=eq." + storeId + "&expense_at=gte." + r.start + "&expense_at=lt." + r.end, session.access_token),
+    fetchAll<Sale>("sales", "select=id,receipt_no,total,subtotal,discount,paid_amount,payment_method,status,sold_at,customers(name)&store_id=eq." + storeId + "&is_test_data=eq.false&status=in.(completed,returned)&sold_at=gte." + r.start + "&sold_at=lt." + r.end + "&order=sold_at.desc", session.access_token),
+    fetchAll<Expense>("expenses", "select=id,label,category,amount,expense_at,notes&store_id=eq." + storeId + "&expense_at=gte." + r.start + "&expense_at=lt." + r.end, session.access_token),
     fetchAll<SaleReturn>("sale_returns", "select=id,refund_amount,returned_at&store_id=eq." + storeId + "&is_test_data=eq.false&returned_at=gte." + r.start + "&returned_at=lt." + r.end, session.access_token),
     api<Product[]>("owner_products", { rpc: true, method: "POST", token: session.access_token, body: { p_store_id: storeId } })
    ]);
@@ -88,6 +90,15 @@ export default function ReportsView({ session, storeId }: Props) {
 
  useEffect(() => { load(); }, [load]);
 
+ async function openReportSale(s:Sale){
+  setSelectedSale(s);setSelectedLines([]);setDetailError("");
+  try{const rows=await fetchByIds<LedgerLine>("sale_items","id,product_name,qty,unit,unit_price,unit_cost,line_total","sale_id",[s.id],storeId,session.access_token);setSelectedLines(rows);}
+  catch(e){setDetailError(e instanceof Error?e.message:"Detail transaksi gagal dimuat.");}
+ }
+ const ledger=useMemo(()=>[
+  ...sales.map(s=>({id:s.id,kind:"Penjualan",label:s.receipt_no,sub:s.customers?.name||"Pelanggan umum",amount:Number(s.total),date:s.sold_at,sale:s})),
+  ...expenses.map(e=>({id:e.id,kind:"Pengeluaran",label:e.label,sub:e.category,amount:-Number(e.amount),date:e.expense_at,sale:null as Sale|null}))
+ ].sort((a,b)=>new Date(b.date).getTime()-new Date(a.date).getTime()),[sales,expenses]);
  const returnedRevenue = returns.reduce((a, x) => a + Number(x.refund_amount), 0);
  const returnedCogs = returnedLines.filter(x => x.restocked).reduce((a, x) => a + Number(x.qty) * Number(x.sale_items?.unit_cost || 0), 0);
  const grossSales = sales.reduce((a, x) => a + Number(x.total), 0);
@@ -180,6 +191,9 @@ export default function ReportsView({ session, storeId }: Props) {
    </div>
    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eff2ed] bg-[#fcfdfb] px-5 py-3 text-[10px] text-[#8d998f]"><span>{filteredMetrics.length} produk ditampilkan · laba produk {money(totalProductProfit)}</span><span className="inline-flex items-center gap-1"><RotateCcw size={12}/> Retur mengurangi omzet; HPP dikoreksi jika barang masuk stok lagi.</span></div>
   </div>
+  <div className="mih-panel mt-4 overflow-hidden"><div className="border-b border-[#eff2ed] p-5"><div className="text-[10px] font-extrabold tracking-[.15em] text-[#8a978d]">JEJAK TRANSAKSI</div><h2 className="mt-1 text-lg font-black text-[#29382e]">Rincian keuangan {periodLabel.toLowerCase()}</h2><p className="mt-1 text-[10px] text-[#929d93]">Setiap penjualan terhubung ke nomor struk dan detail barang. Pengeluaran tercatat terpisah.</p></div><div className="divide-y">{ledger.map(row=><button key={row.id} onClick={()=>row.sale&&openReportSale(row.sale)} disabled={!row.sale} className={"flex w-full items-center justify-between gap-3 p-4 text-left transition "+(row.sale?"hover:bg-[#f7faf5]":"cursor-default")}><div className="min-w-0"><div className="text-[10px] font-extrabold text-[#8b978d]">{row.kind}</div><div className="mt-1 truncate text-xs font-extrabold text-[#39473c]">{row.label}</div><div className="mt-1 text-[10px] text-[#929d93]">{row.sub} · {new Date(row.date).toLocaleString("id-ID")}</div></div><div className={"shrink-0 text-xs font-black "+(row.amount>=0?"text-[#2e9660]":"text-[#b45b4d]")}>{row.amount>=0?"+":"−"}{money(Math.abs(row.amount))}{row.sale&&<div className="mt-1 text-right text-[9px] text-[#477451]">Buka detail →</div>}</div></button>)}{ledger.length===0&&<div className="p-10 text-center text-xs text-[#89978a]">Belum ada transaksi pada periode ini.</div>}</div><div className="grid gap-2 border-t bg-[#fafbf8] p-5 text-xs sm:grid-cols-2"><div className="flex justify-between"><span>Penjualan bruto</span><b>{money(grossSales)}</b></div><div className="flex justify-between"><span>Retur penjualan</span><b className="text-[#b45b4d]">−{money(returnedRevenue)}</b></div><div className="flex justify-between"><span>HPP bersih</span><b>{money(cogs)}</b></div><div className="flex justify-between"><span>Biaya operasional</span><b className="text-[#b45b4d]">−{money(expense)}</b></div><div className="flex justify-between border-t pt-2 sm:col-span-2"><span className="font-extrabold">Laba bersih periode</span><b className={net>=0?"text-[#2e9660]":"text-[#b45b4d]"}>{money(net)}</b></div></div></div>
+  {selectedSale&&<div className="mih-panel mt-4 overflow-hidden"><div className="flex items-start justify-between gap-3 border-b p-5"><div><div className="text-[10px] font-extrabold tracking-[.15em] text-[#8a978d]">DETAIL STRUK</div><h3 className="mt-1 text-base font-black text-[#29382e]">{selectedSale.receipt_no}</h3><p className="mt-1 text-[10px] text-[#929d93]">{selectedSale.customers?.name||"Pelanggan umum"} · {selectedSale.payment_method.toUpperCase()} · {new Date(selectedSale.sold_at).toLocaleString("id-ID")}</p></div><button onClick={()=>setSelectedSale(null)} className="rounded-lg border px-3 py-2 text-xs font-bold">Tutup</button></div><div className="divide-y">{selectedLines.map(x=><div key={x.id} className="flex items-center justify-between gap-3 p-4"><div><div className="text-xs font-bold">{x.product_name}</div><div className="mt-1 text-[10px] text-[#929d93]">{x.qty} {x.unit} × {money(Number(x.unit_price))} · Modal {money(Number(x.unit_cost))}</div></div><b className="text-xs">{money(Number(x.line_total))}</b></div>)}</div><div className="grid gap-2 bg-[#fafbf8] p-5 text-xs sm:grid-cols-2"><div className="flex justify-between"><span>Subtotal</span><b>{money(Number(selectedSale.subtotal))}</b></div><div className="flex justify-between"><span>Diskon</span><b>{money(Number(selectedSale.discount))}</b></div><div className="flex justify-between"><span>Dibayar</span><b>{money(Number(selectedSale.paid_amount))}</b></div><div className="flex justify-between"><span>Total</span><b className="text-[#2e9660]">{money(Number(selectedSale.total))}</b></div></div></div>}
+  {detailError&&<div className="mt-4 rounded-xl border border-[#f0d4d0] bg-[#fff4f2] p-3 text-xs text-[#a34f47]">{detailError}</div>}
   {error && <div className="mt-4 rounded-xl border border-[#f0d4d0] bg-[#fff4f2] p-3 text-xs text-[#a34f47]">{error}</div>}
   <p className="mt-3 text-[10px] leading-5 text-[#929d93]">Catatan analisis: “Jarang terjual” ditetapkan sebagai produk yang hanya muncul dalam 1–2 baris transaksi pada periode terpilih. “Tidak terjual” berarti produk aktif tanpa baris penjualan pada periode tersebut. Produk yang sudah nonaktif tetap dapat muncul pada laporan historis jika pernah terjual atau diretur.</p>
  </section>;
