@@ -122,7 +122,7 @@ export default function StoreWorkspace({ session, storeId, storeName, role }: Pr
       const parsed:ImportProduct[]=[];const issues:string[]=[];const seen=new Set<string>();
       for(let i=headerAt+1;i<rows.length;i++){const r=rows[i];if(!r.some(v=>v.trim()))continue;const name=read(r,"name");if(!name){issues.push("Baris "+(i+1)+": nama produk kosong.");continue;}
         try{const code=read(r,"code")||null;if(code&&seen.has(code.toLowerCase())){issues.push("Baris "+(i+1)+": kode/barcode duplikat di file ("+code+").");continue;}if(code)seen.add(code.toLowerCase());
-          const sellRaw=read(r,"sell_price");const costRaw=read(r,"cost_price");const sell_price=sellRaw?parseImportNumber(sellRaw)||null:null;const cost_price=costRaw?parseImportNumber(costRaw)||null:null;parsed.push({code,name,unit:read(r,"unit")||"pcs",category:read(r,"category")||"Lainnya",sell_price,cost_price,stock:0,min_stock:0});
+          const sellRaw=read(r,"sell_price");const costRaw=read(r,"cost_price");const sell_price=sellRaw?parseImportNumber(sellRaw)||null:null;const cost_price=costRaw?parseImportNumber(costRaw)||null:null;if(sell_price!==null&&cost_price!==null&&cost_price>=sell_price){issues.push("Baris "+(i+1)+": harga beli/modal harus lebih rendah daripada harga jual.");continue;}parsed.push({code,name,unit:read(r,"unit")||"pcs",category:read(r,"category")||"Lainnya",sell_price,cost_price,stock:0,min_stock:0});
         }catch(e){issues.push("Baris "+(i+1)+": "+(e instanceof Error?e.message:"angka tidak valid"));}
       }
       if(!parsed.length)throw new Error("Tidak ada baris produk valid untuk ditinjau.");
